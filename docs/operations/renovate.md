@@ -16,8 +16,11 @@ security fixes on any run. Dependabot remains enabled.
 
 The generic Dependency Dashboard is turned off. Major dependency updates and Ubuntu runner changes open as regular
 PRs, so merging or closing the PR is the approval.
-Helm chart updates keep their own tracking issue, named for the chart, because the Helm rollout steps use it. Major
-chart releases still wait for approval in that issue.
+Helm chart updates keep their own tracking issue, named for the chart, because the Helm rollout steps use it. Chart
+releases, including major ones, need no approval before vendoring. The deployment is reviewed separately.
+
+Do not add a package rule with `dependencyDashboardApproval: true`. Renovate keeps the generic dashboard open when any
+rule sets it, even if a later rule overrides it.
 
 ## Native Helm vendoring
 
