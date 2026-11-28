@@ -43,6 +43,8 @@ After merging a change:
 
 The database and user jobs of the chart are Argo CD sync hooks that delete themselves after they succeed.
 
+A change that only touches these jobs (for example a new user or permission in `createUserJob`) does not make the Application `OutOfSync`, so Argo CD does not start a sync on its own. Sync `airflow` by hand to run the job.
+
 On the first install, expect it to take a while. Images are pulled once, and `initdb` and the replica join are slow on this storage. The migration job retries until the database is up. If one component stays in a long back-off after the database is ready, delete that Pod and let the Deployment create a new one.
 
 ## Secrets
