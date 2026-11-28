@@ -112,12 +112,12 @@ Application의 `createUserJob`이 두 사용자와 `PilotRunner` 역할을 동�
 
 | 리소스 | 동작 |
 | :-- | :-- |
-| `DAG:pilot_portability` | 읽기, 편집(실행 트리거에 편집이 필요) |
+| `DAG:pilot_portability`, `DAG:pilot_reconcile`, `DAG:pilot_ts_settlement`, `DAG:pilot_mixed_language_chain` | 읽기, 편집(실행 트리거에 편집이 필요) |
 | `DAG Runs` | 생성, 읽기 |
 | `Task Instances` | 읽기 |
 | `XComs` | 읽기 |
 
-다른 DAG 조회, 삭제, 작업 상태 변경, DAG 코드와 작업 로그 읽기, 커넥션, 변수, 설정, 풀 읽기는 할 수 없습니다. Airflow의 권한 판정 코드로 확인했습니다. e03 DAG는 포함하지 않습니다. pilot에 다른 DAG를 주려면 잡에 `-r "DAG:<dag_id>" -a can_read can_edit` 줄을 추가합니다. 줄을 지워도 권한은 사라지지 않으므로 `airflow roles del-perms`로 제거합니다.
+다른 DAG 조회, 삭제, 작업 상태 변경, DAG 코드와 작업 로그 읽기, 커넥션, 변수, 설정, 풀 읽기는 할 수 없습니다. Airflow의 권한 판정 코드로 확인했습니다. pilot에 다른 DAG를 주려면 잡의 반복문에 DAG id를 추가합니다. 그 DAG는 이미 파싱되어 있어야 하며, 아니면 잡이 실패하고 재시도합니다. id를 지워도 권한은 사라지지 않으므로 `airflow roles del-perms`로 제거합니다.
 
 ### pilot 사용자 확인
 
