@@ -85,11 +85,13 @@ spec:
             - |-
               set -e
               airflow users create "$@"
-              # The pilot user may only read and run pilot_portability and read
-              # its task states and XComs. Every command is idempotent, so the
+              # The pilot user may only read and run the pilot DAGs and read
+              # their task states and XComs. Every command is idempotent, so the
               # job can run on every sync. An existing user is left unchanged.
               airflow roles create PilotRunner
-              airflow roles add-perms PilotRunner -r "DAG:pilot_portability" -a can_read can_edit
+              for dag in pilot_portability pilot_reconcile pilot_ts_settlement pilot_mixed_language_chain; do
+                airflow roles add-perms PilotRunner -r "DAG:$dag" -a can_read can_edit
+              done
               airflow roles add-perms PilotRunner -r "DAG Runs" -a can_read can_create
               airflow roles add-perms PilotRunner -r "Task Instances" -a can_read
               airflow roles add-perms PilotRunner -r "XComs" -a can_read

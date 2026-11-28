@@ -112,12 +112,12 @@ The job `createUserJob` in the Application creates both users and the role `Pilo
 
 | Resource | Actions |
 | :-- | :-- |
-| `DAG:pilot_portability` | read, edit (edit is needed to trigger a run) |
+| `DAG:pilot_portability`, `DAG:pilot_reconcile`, `DAG:pilot_ts_settlement`, `DAG:pilot_mixed_language_chain` | read, edit (edit is needed to trigger a run) |
 | `DAG Runs` | create, read |
 | `Task Instances` | read |
 | `XComs` | read |
 
-It cannot see other DAGs, delete anything, change task states, read DAG code or task logs, or read connections, variables, configuration or pools. This was checked against Airflow's own authorization code. The e03 DAGs are not included. To give the pilot another DAG, add a line `-r "DAG:<dag_id>" -a can_read can_edit` to the job. Removing a line does not remove the permission, so use `airflow roles del-perms` for that.
+It cannot see other DAGs, delete anything, change task states, read DAG code or task logs, or read connections, variables, configuration or pools. This was checked against Airflow's own authorization code. To give the pilot another DAG, add its id to the loop in the job. The DAG must already be parsed, or the job fails and retries. Removing an id does not remove the permission, so use `airflow roles del-perms` for that.
 
 ### Checking the pilot user
 
