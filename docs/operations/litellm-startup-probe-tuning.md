@@ -170,6 +170,26 @@ Service health: 100% availability throughout rollout
 
 ---
 
+## Update (2026-11-28): the 300 s budget was too short
+
+During the rollout of chart 1.110.4, a new pod on an RPi4 node was killed twice by the startup probe and became Ready on
+the third start. On the second start it was still starting after more than 6 minutes. The pod on a faster node started
+without restarts, and the old replica kept serving.
+
+The budget is now 540 s:
+
+```yaml
+startupProbe:
+  initialDelaySeconds: 60
+  periodSeconds: 10
+  failureThreshold: 48       # budget: 60 + 48×10 = 540s
+```
+
+The ~150 s timing above came from an earlier release. Measure again after upgrades. The cause of the slower start was
+not investigated. Open WebUI showed the same pattern, and its budget went from 130 s to 330 s.
+
+---
+
 ## Key Takeaways
 
 1. **Startup budget = `initialDelaySeconds + failureThreshold × periodSeconds`.**

@@ -28,7 +28,8 @@ spec:
           periodSeconds: 10
           timeoutSeconds: 10
           successThreshold: 1
-          failureThreshold: 24
+          # 60 s + 48 x 10 s = 540 s. A start on a Pi 4 node can pass 6 minutes.
+          failureThreshold: 48
 
         readinessProbe:
           path: /health/readiness

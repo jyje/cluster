@@ -84,7 +84,8 @@ spec:
             port: http
           initialDelaySeconds: 30
           periodSeconds: 5
-          failureThreshold: 20
+          # 30 s + 60 x 5 s = 330 s. A start on a Pi 4 node can pass 150 s.
+          failureThreshold: 60
           timeoutSeconds: 5
         persistence:
           enabled: true
