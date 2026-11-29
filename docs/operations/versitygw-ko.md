@@ -16,12 +16,23 @@
 | 접속 주소 | `http://versitygw.versitygw.svc:7070`, 클러스터 내부 전용 |
 | 리전, 주소 방식 | `us-east-1`, path style |
 | 인증 정보 | Application의 SealedSecret으로 만드는 Secret `versitygw-root` |
+| 계정 | 내장 IAM, 데이터 볼륨의 `iam` 디렉터리에 저장. [계정](#계정) 참고 (#466) |
 
 Ingress, 관리 API, 웹 UI는 꺼 둡니다.
 
 ## 사용 방법
 
 S3 클라이언트의 endpoint를 위 주소로 지정하고 path-style 주소 방식을 켭니다. root 키는 Secret `versitygw-root`에 있습니다(`rootAccessKeyId`, `rootSecretAccessKey`). root 키는 관리용으로만 쓰고, 애플리케이션을 연결하기 전에 전용 계정과 bucket을 만듭니다.
+
+## 계정
+
+`PostSync` Job `versitygw-accounts`가 애플리케이션 계정과 bucket을 만들므로 손으로 만들지 않습니다. 관리 API는 S3 포트를 함께 씁니다.
+
+| 계정 | 권한 | bucket | 비밀 키 |
+| :-- | :-- | :-- | :-- |
+| `argo-workflows` | `user` (bucket 생성 불가) | `argo-workflows` | Secret `versitygw-argo-workflows`의 `secretKey` |
+
+계정을 추가하려면 Application에 비밀 키를 봉인해 넣고, Job에 `ensure` 줄과 환경 변수를 추가해 병합한 뒤 Application을 수동으로 sync합니다. Job만 바뀌면 Argo CD가 hook을 실행하지 않습니다.
 
 ## 확인 절차
 
