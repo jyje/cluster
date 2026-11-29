@@ -118,6 +118,7 @@ Admitting a person is not the same as giving them a role. When an application ha
 | --- | --- | --- |
 | Airflow | `Admin` | [airflow.md](airflow.md) |
 | LiteLLM | `proxy_admin` | [litellm-sso.md](litellm-sso.md) |
+| Grafana | server admin (`GrafanaAdmin`) | [grafana-sso.md](grafana-sso.md) |
 
 ## Troubleshooting
 

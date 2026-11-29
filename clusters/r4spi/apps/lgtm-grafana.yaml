@@ -46,6 +46,10 @@ spec:
             secretKeyRef:
               name: grafana-pg-app
               key: password
+          GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET:
+            secretKeyRef:
+              name: grafana-oidc
+              key: client_secret
 
         grafana.ini:
           database:
@@ -53,6 +57,26 @@ spec:
             host: grafana-pg-rw.observability:5432
             name: grafana
             ssl_mode: require
+          server:
+            root_url: https://grafana.app.jyje.online
+          # Sign-in through authentik. Roles come from the groups claim, so
+          # nobody is named here. The local admin account stays, because the
+          # grafana-operator uses it. See docs/operations/grafana-sso.md.
+          auth.generic_oauth:
+            enabled: true
+            name: authentik
+            client_id: grafana
+            scopes: openid profile email
+            auth_url: https://authentik.app.jyje.online/application/o/authorize/
+            token_url: https://authentik.app.jyje.online/application/o/token/
+            api_url: https://authentik.app.jyje.online/application/o/userinfo/
+            use_pkce: true
+            login_attribute_path: preferred_username
+            name_attribute_path: name
+            email_attribute_path: email
+            role_attribute_path: "contains(groups[*], 'AuthentikAdmin') && 'GrafanaAdmin' || contains(groups[*], 'ClusterAdmin') && 'GrafanaAdmin' || 'Viewer'"
+            allow_assign_grafana_admin: true
+            signout_redirect_url: https://authentik.app.jyje.online/application/o/grafana/end-session/
 
         ingress:
           enabled: true
@@ -136,6 +160,19 @@ spec:
               template:
                 metadata:
                   name: grafana-admin-creds
+                type: Opaque
+
+          # OAuth client secret for authentik sign-in.
+          - apiVersion: bitnami.com/v1alpha1
+            kind: SealedSecret
+            metadata:
+              name: grafana-oidc
+            spec:
+              encryptedData:
+                client_secret: AgBNoDrVZ7omzXgQZLP33DrxCy+ilOfloDF578m3zuavcJAYg1sNeD+GvXLy3m3BOr5EsKqyhfiBQCKVUKgVnmeFoIwaio4L01IP1cRAAyqo/bbTS8pGfnAdmIetj3O/idguGBlGhCz5PKDuHB4+xPMkjnboYLnI5ThyLdBcbaH5U+E/iorxsO3e8npiB5sLd713Gkkv10ydvVQfzb5laxrHo/xHopvQ99zvPwJBCXigq+RBfvYUGQXSp5qCcSftzXKQVUS5EbxfIbWvsTU6VtBaye7ObScEcGkPtZA7Hr4UMzj3avQ9oY4+E1KWuxUP76eAIHgh8MB6heyYIHzuRjuZfa2PSFqMALEFKeoC3g5kB3kIrfu8uo87bxOrmkRTx/OtNLxuBLHPrQSaLCseBtAe7hFYrErKTyO0lElyiohgWDlJTTvMkJfz8mgX4wVZjQhBnuusH1YQ6DXo6M+2cheEoGhPoEH06PrhEBP+yeUvefrJ7swjALC3cKv+A0H706ePNN5SwlD/ikb+6HZcBrZajt5tb+Fxb7BJmCMH6uK1wkJqJN4vx3mjps8Lp9bzRcRK6buy/ROV4EgbjVdb+Pq7eEiYSCuaSjemDlv+P2EJ2YjnCJt4R7uMNtcK+TQivX2cVKj0pq/EAg77/iJv9ezlunj6qce9JUdo55eZAjN7eDTlKmA+XARZp3NzgmFIuCR7xX2aAaubpSxeO8ehQnh2DyjBL+yZ+tgQXLBoPxUUBVfTRL1z7TkWzXGHfzt3ZQB+VQa9FxPTyNFvThpmGe3k
+              template:
+                metadata:
+                  name: grafana-oidc
                 type: Opaque
 
           - apiVersion: postgresql.cnpg.io/v1
