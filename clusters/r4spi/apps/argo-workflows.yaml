@@ -1,0 +1,229 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argo-workflows
+spec:
+  project: ai
+  source:
+    repoURL: https://github.com/jyje/cluster
+    targetRevision: main
+    path: helm/argo/argo-workflows-2.0.19
+    helm:
+      valueFiles:
+        - values.yaml
+      valuesObject:
+        # A manual pilot. The controller, the server and the workflow Pods share
+        # one namespace, so neither component gets cluster wide access to Pods or
+        # Secrets. Anyone who may submit a workflow can mount the Secrets of this
+        # namespace, so only administrators may submit. Tracking issue: #466.
+        singleNamespace: true
+        createAggregateRoles: false
+        images:
+          pullPolicy: IfNotPresent
+        crds:
+          # Minified CRDs apply like any other manifest, without an install Job.
+          full: false
+        workflow:
+          serviceAccount:
+            create: true
+            name: argo-workflow
+        controller:
+          parallelism: 4
+          clusterWorkflowTemplates:
+            enabled: false
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          # Tight limits. They also keep the load on the cluster datastore low.
+          workflowDefaults:
+            spec:
+              serviceAccountName: argo-workflow
+              parallelism: 2
+              activeDeadlineSeconds: 3600
+              podGC:
+                strategy: OnPodSuccess
+              ttlStrategy:
+                secondsAfterSuccess: 86400
+                secondsAfterFailure: 604800
+        executor:
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+        # Defaults for workflow containers that set no resources of their own.
+        mainContainer:
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+        # Logs and artifacts go to the in cluster S3 gateway. Nothing deletes them
+        # automatically yet (see docs/operations/argo-workflows.md).
+        artifactRepository:
+          archiveLogs: true
+          s3:
+            bucket: argo-workflows
+            endpoint: versitygw.versitygw.svc:7070
+            insecure: true
+            region: us-east-1
+            accessKeySecret:
+              name: argo-workflows-s3
+              key: accesskey
+            secretKeySecret:
+              name: argo-workflows-s3
+              key: secretkey
+        server:
+          # Single sign-on is the only way in.
+          authModes:
+            - sso
+          clusterWorkflowTemplates:
+            enabled: false
+          resources:
+            requests:
+              cpu: 25m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          sso:
+            enabled: true
+            issuer: https://authentik.app.jyje.online/application/o/argo-workflows/
+            redirectUrl: https://workflows.app.jyje.online/oauth2/callback
+            scopes:
+              - profile
+              - email
+            rbac:
+              enabled: true
+              # The server may read these Secrets only.
+              secretWhitelist:
+                - argo-server-sso
+                - argo-admin.service-account-token
+                - argo-workflows-s3
+          ingress:
+            enabled: true
+            ingressClassName: higress
+            annotations:
+              cert-manager.io/cluster-issuer: higress-letsencrypt-prod
+              nginx.ingress.kubernetes.io/ssl-redirect: "true"
+              # The Homer card pings the page from the browser, so the dashboard
+              # origin must be allowed (same as the other cards).
+              nginx.ingress.kubernetes.io/enable-cors: "true"
+              nginx.ingress.kubernetes.io/cors-allow-origin: https://app.jyje.online
+              item.homer.rajsingh.info/name: "Argo Workflows"
+              item.homer.rajsingh.info/subtitle: "Kubernetes workflows"
+              item.homer.rajsingh.info/logo: "https://raw.githubusercontent.com/cncf/artwork/main/projects/argo/icon/color/argo-icon-color.svg"
+              item.homer.rajsingh.info/tag: "argo #workflow #pipeline"
+              item.homer.rajsingh.info/type: "Ping"
+              service.homer.rajsingh.info/name: "1. Applications"
+              service.homer.rajsingh.info/icon: "fas fa-rocket"
+            hosts:
+              - workflows.app.jyje.online
+            tls:
+              - secretName: workflows.app.jyje.online
+                hosts:
+                  - workflows.app.jyje.online
+        extraResources:
+          # OAuth client of the authentik application.
+          - apiVersion: bitnami.com/v1alpha1
+            kind: SealedSecret
+            metadata:
+              name: argo-server-sso
+              namespace: "{{ .Release.Namespace }}"
+            spec:
+              encryptedData:
+                client-id: AgAtdx5mBb6itW84hG4vMRQy/lxgPsVJRLyxSIrTtYVuZbizYJg3tepvylb+MeUjN20YYdSSgbWxLHa3K/DCHbNdo778xh+JJ0btwfCozcf3qBdOWUX6kGQNnwqxSyOa8l156tjCR+NPRfcbzjuD7+Or4rCgRw31/NXJY2cUwANXyA2qILBqbHFWaD8BvnI2cq3p7GKG6lma0OXLt7PxhX7bc3RG/+fYkzGqpl3dbIYaTmUer7+NJP1Ko0id9dTi9JgLqI6G8yBpbAjXLo4UzPHlhEj7RJWZnXbdkIZap3xfqWF29hYBKApf6U7RKp1UL77BObpL4KnYD+gtfik+LYnP/PxdziBXX6tTejtKPtheW9JJIpTPb+TXQcyzpmEDe02vlqFtCUZBEJIIwDfGxZNSBVc6mUw2wLVy1XxjCYHZRQloW7jCxFVHGCwCYaP5QLsWQcWBy9gT22SqqlGm9HTk2Mb6kILPoNozezAXS93pN9z27jHGFx6YPL1YKJ19QkTXmbOU/HAS1IWo6gNjNSQBdmvKHr2i7DyM0dkHBu9oKU19tj+LVLExx8fCTwkwMPA9s0XaCn0RjTr5UDJizlF7XqOw/SU7VwoPnxUtnZJxLjoqLF2IhEkAovjQhm6frcWpc9uwN67dbmuxEyDfcsx1TBxjMeMR3pGYj8o5jIIgbGmRb+Gep0mfzKTE2Ymt3LXIAfyLLEM/6C5UyKis4A==
+                client-secret: AgAetuiMZMg9XRCAz/De9bnTMZ+mPpTu8mQbjKFshLBq7Y4rAN7z1KQNLzw0FB9+2Bjbd7JO4AVlqdw1gzPEkU2PUUK87YmCrUZEqcp2Yh/bXK14EGpRyZilKp/yKD+qc9GRCTDgRd44KXVKIYndfQ61ZmjUvef1Ldmfiqu46BZ7LRLqq0NB6PLRRUtXR4Hy994PZl4yY29NyPYoIiBNr1Oa5KZd7IGtW3tu4C/3eVwZ7vcWzoweQCdJUJ6dlZZV5BViTfLqEv3MKWdVzpAr53Y5yHVNl4BL6kK6fVyiQgs8MdkcJlUsG6rY0jkCS/5fLFcoQcQGhqVgOGdPzniLawF7V2zHgAyVGByZXP/Y73bOxqHhPHZRgNIAMrfzsCuHR8kjKHmW1cBglTKpj+hZpzFFX4z3hr09stPlIdFaKChxAQ0GxZ1mBLfcxyVbI3v7ICN9wtg9yBu74VbuKbNYtJeA9kXDTGb0ohAIagBs6/KLVgHVJEMi8AcL+sO+lYWIlESsG9NgiLODb5Kbb+5NFRfw/h81wCIRWtm80khRntRmLRoM3n0IHcW+zAKlxTqFnROetWUN1BYgocUa3magbTSL/yhB1hWnw4oNiUCkTtIoCCYeOzQw+uCYbNvOXcxNPvjl3vWRUcLehJ2Fr8CCTyvLnJckGry3kxJxCPMMaJh9x5fGnL7G60oY4LzQBqCEpb2tohxS5j5tTRakXzzzNU7o5DAXjHXGMIWq/okNGEoL9BPuexNXtOTLg4TlRECguwx2/yieFPbygJUpvy0r6TbF
+          # Account of the S3 gateway. The same secret key is sealed again in the
+          # versitygw Application.
+          - apiVersion: bitnami.com/v1alpha1
+            kind: SealedSecret
+            metadata:
+              name: argo-workflows-s3
+              namespace: "{{ .Release.Namespace }}"
+            spec:
+              encryptedData:
+                accesskey: AgA2oa190WOZLE3bNjfGbKNKjvkageVE0zhMJQQvpsW1MnmJ0ZqxjWDRN1uMU5HFjpzWGE/pc5Z/dLvYZp/zKyEzviJisDcZIa2YgTpmp1T8ExgHQlFKleSaB9YOr8ofsEFPemhvy4tk318J9V86KZcO2B2psQnKALZtyOxVZSNkO3JiiSVVqxYkxy/+lX0WEjAO6OBJSuD/JG56MIY+QEYRAWACa6XjNM0YjyDXj0qo5Bp37gKe4Sxcc6JKfc5B2VSGTbpUd24WC3RCp2v761LZ6DOb8Bu/ErIJulth/ZvQWP69Fy+2wAiYVx1Q44sod9PZi4qPMOd3+v/TdWuk73oYAfyS7UANPkYQHuHWgev+dxrNMzOp5w05ZKBbAhjKgqVxHtK/n82raoD+Ge7krTM6Ez9SFLqNtZSwro7NothtZQxXsLbx0WaXXWY1Q7hT5Hp8/irRQRNsEXOh6dOamSXDqdvqmp3R+h0nLa+bbuxoOQwipY24hsMq2Vp/6QniKjSkIpjmY+C57/Fzbatb60MrgLXVUtCcGLjNKHHWvayVcJXxHrS8FUAl3D0fWGFmV2hGLz08iHDFsxka4NkF4i70svkMAWsn/8/Yh3vixqu5KSY8oxPRH49Ki7Wuhmo7RnHGSFe/bRIGNbL5fR8J6KoK0OWI0dgHCVq+V+PRfjWA1qTiSdM0ymJ2SbeBoJZqV0sFnTcqUWhjCkoj+a2Y+Q==
+                secretkey: AgAtFvm8OD1agAqfKaYUvHNBgrbow3B93NZoObyLyseZxe+H/OH19hnwV6ZhDTy51NE82PO9se34dvgXJG6C6PvrDmbFGnTC1pFhfkcDho1u9eMaC5tO+nB1NPcXzHserGrdgyCbHOjtTs0IEst0ag/gYeYvtxi3N+3t/RvGaFVuayFF2+adeqO3T5KsICKPMX9zdudG/NRGPxSTBdPYMjgJmu8zjW4vsOpnG42+G+BhfKShOk6GMZbcqF4m7pANJs5oI8e88byJOfjijtIcAiXr1IYCSk/6eIrdfInVFm+sMncHlZfSJDOsr2uqizAuZRL4uEpsmjEIzmKX5AnalfjguMkVJvrLlgg2cHbtX14zlj6EBi9PXMgl7VbA8SsVU8I89RM3vJM01f+vKnk/GG6tXE3wXlLdNJQyBTL8SZpVz0srf9CAr5pfDzZLKaX24p9uTOsv1z3RD/D//TGfUQGW2MzD8hCLNEyrnM9CLDeODi3YA7BDlFS/I1Ywx4KXQtZ+z4cibEj5dY5ts2YOVhSHljWGucpkSYDXerBEYoYfKazSHJ74xF2UYy491k2tApxemz71K50dkm0sIzKjkNhf/lUVii67/+NzAa/EikfVeVDS7KQ2EPjwf6aEiMXPFfbbSyaXIEI5u+Ci84CcYwwdxfbipiV9xSnFbhELJtTqi6urY0i/ruptVW6nZ1oMGbMW3vjsFXSifZewQGNubzepYWkogVOHtviFRKRiY9Mu8DNarxYsWpeD
+          # Rights of a signed in administrator. There is no default rule, so a
+          # user outside these groups gets nothing.
+          - apiVersion: v1
+            kind: ServiceAccount
+            metadata:
+              name: argo-admin
+              namespace: "{{ .Release.Namespace }}"
+              annotations:
+                workflows.argoproj.io/rbac-rule: "'AuthentikAdmin' in groups || 'ClusterAdmin' in groups"
+                workflows.argoproj.io/rbac-rule-precedence: "1"
+          - apiVersion: v1
+            kind: Secret
+            type: kubernetes.io/service-account-token
+            metadata:
+              name: argo-admin.service-account-token
+              namespace: "{{ .Release.Namespace }}"
+              annotations:
+                kubernetes.io/service-account.name: argo-admin
+          - apiVersion: rbac.authorization.k8s.io/v1
+            kind: Role
+            metadata:
+              name: argo-admin
+              namespace: "{{ .Release.Namespace }}"
+            rules:
+              - apiGroups: ["argoproj.io"]
+                resources:
+                  - workflows
+                  - workflowtemplates
+                  - cronworkflows
+                  - workfloweventbindings
+                verbs: [get, list, watch, create, update, patch, delete]
+              - apiGroups: ["argoproj.io"]
+                resources:
+                  - workflowtaskresults
+                  - workflowtasksets
+                  - workflowartifactgctasks
+                verbs: [get, list, watch]
+              - apiGroups: [""]
+                resources: [pods]
+                verbs: [get, list, watch, delete]
+              - apiGroups: [""]
+                resources: [pods/log, events, configmaps]
+                verbs: [get, list, watch]
+              # The server reads stored artifacts with the rights of the user.
+              - apiGroups: [""]
+                resources: [secrets]
+                resourceNames: [argo-workflows-s3]
+                verbs: [get]
+          - apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+              name: argo-admin
+              namespace: "{{ .Release.Namespace }}"
+            roleRef:
+              apiGroup: rbac.authorization.k8s.io
+              kind: Role
+              name: argo-admin
+            subjects:
+              - kind: ServiceAccount
+                name: argo-admin
+                namespace: "{{ .Release.Namespace }}"
+          # Upper bound of running Pods, the controller and the server included.
+          - apiVersion: v1
+            kind: ResourceQuota
+            metadata:
+              name: workflows-pods
+              namespace: "{{ .Release.Namespace }}"
+            spec:
+              hard:
+                pods: "12"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: workflows
+  syncPolicy:
+    automated:
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

@@ -200,3 +200,9 @@ charts:
     chart: versitygw
     applications:
       - clusters/r4spi/apps/versitygw.yaml
+  argo-workflows:
+    repository: argo
+    group: argo
+    chart: argo-workflows
+    applications:
+      - clusters/r4spi/apps/argo-workflows.yaml
