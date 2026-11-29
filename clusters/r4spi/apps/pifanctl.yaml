@@ -54,10 +54,11 @@ spec:
             enabled: true
             labels:
               release: prometheus
+          # These rules watch the legacy controller, which no longer runs. They
+          # are replaced for now by the interim PrometheusRule in
+          # pifanctl-v1-staging.yaml. Tracking issue: #470.
           prometheusRule:
-            enabled: true
-            labels:
-              release: prometheus
+            enabled: false
           # grafana-operator only watches the observability namespace, so the
           # dashboard has to live there even though the release does not.
           grafanaDashboard:
