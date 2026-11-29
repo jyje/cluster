@@ -16,12 +16,23 @@
 | Endpoint | `http://versitygw.versitygw.svc:7070`, cluster internal only |
 | Region, addressing | `us-east-1`, path style |
 | Credentials | Secret `versitygw-root`, from a SealedSecret in the Application |
+| Accounts | internal IAM, kept in the `iam` directory of the data volume, see [Accounts](#accounts) (#466) |
 
 The ingress, the admin API and the web UI are off.
 
 ## Using it
 
 Point an S3 client at the endpoint above and enable path-style addressing. The root keys are in the Secret `versitygw-root` (`rootAccessKeyId`, `rootSecretAccessKey`). Keep them for administration. Give each application its own account and bucket before connecting it.
+
+## Accounts
+
+The `PostSync` Job `versitygw-accounts` creates every application account and its bucket, so nothing is created by hand. The admin API shares the S3 port.
+
+| Account | Role | Bucket | Secret key |
+| :-- | :-- | :-- | :-- |
+| `argo-workflows` | `user` (cannot create buckets) | `argo-workflows` | Secret `versitygw-argo-workflows`, key `secretKey` |
+
+To add an account, seal its secret key in the Application, add an `ensure` line and the matching environment variable to the Job, merge, then sync the Application by hand. Argo CD does not start a hook for a change that only touches the Job.
 
 ## Verification
 

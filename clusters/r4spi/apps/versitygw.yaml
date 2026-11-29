@@ -23,6 +23,11 @@ spec:
           tag: v1.11.0
         auth:
           existingSecret: versitygw-root
+        # Internal accounts, stored in the "iam" directory of the data volume,
+        # outside the buckets. Applications get their own account (#466).
+        iam:
+          enabled: true
+          type: internal
         persistence:
           storageClassName: subdir-usb
           # NFS does not enforce this size.
@@ -44,6 +49,92 @@ spec:
               encryptedData:
                 rootAccessKeyId: AgCRuQEdK75jZ2tWBZ8fBanpzvH0ZsDiLTZiIH7+awxfDLsBSOwE9xQVEVuAibdpxNNPYPm1K1OtMNtxlrLtFeJAfjQauubeMGvlKxH2w7GU8xJ9dcTZEXMAvx1bA7Pb8H0cPo/2A5maGm4+lO9uLHFi7iqZAwdVz3q0WzUKHmHsH/+vhP+7rOy3IBF4R2nb+t5dpqPg96/wyWXpiUbLbwqfUF4FLt1getzXM63rSmUeCGFERJowbZheENd/+lYp5Ijbgk2nGiF0y9QU9l783o818kxo4ktgoHhBe2bNp4Cfi3tshSLuRUYlC9GH9L07oep5fy2B4wsk0TONX6fs7YW89NOlQPXj672O2QcNiclk2sEKng7fiS/dGVC9uwBVuWhzXmtmGRyV427AYV0xsns4i3rszbMwlgXOP5zMdte6arH4L7JMk0Rnj4DZo+UtA69X4GQ9LVVt6H+G3iLrVZay3FqcUfGVsVL0hwLBrJwHOsgPTCYFMApEaA0LQtSnPycj0zlhs/6OqXaDY49MxyukwrYcXhXmYtx6DY0dlFI/1LToy7+fSQiyCULb4KGjCrgFO1izaxKIsvrMAH8Ajde5Zz8CZpl/DI/R4toe+ClP44hfImTAfr/CgDcwZ5UpWKAh9LAGeE38z/gRq9eCCJnj1PLhglds9F92ALdqt0Kwkd+N5a41Qpj9uawBMSNYDFGOEQ+Rgie2aB1b6E3vgosqE2UFrA==
                 rootSecretAccessKey: AgBi9scyXE3IXXgNla5/2YXkedqAdy7QtuKmz26lK0RQ9b23YyEQO8Lq2a26BLRFcgj42PxXhRvWjAMnIqciv/vasEkTKSRMfGBIAMfSQ1Z/6Cdp+i3o/CzFA2WAzdtellEXP/A64J9NP1/GHIehKCx7g6iOQS/bxIQ4zJYGlIm6dNm5mgoe3RGMgkFE7l89uMZPmHD81cCfGNglfDeSczgChz0E1NzuqZIBHZTMBVoweqsRWY5bEr1zcqdqkIKDNcz7EgyxWs2m937qJ5gCDaaavzhrGwp19jFw4qBtFADBtaZCj5Q4zMynhyIGKB0FD3SKgMYYD1xKHxO/CfW4+ZnDNEw03FHyGgFQtS/9aqOJaOF921tePyJi2lptgErZBB7Rnb89HBayDOehPZjTE6UuAhjse5sxtV2dhDvpK/+yum5W7xRL0LNARR3lhvW6nXGLlfqTdaDKrOzzDkM0YABst4WRjXaCZKnEBU2LdQGZgcaLv6rj1awFPs99ZgVoXvT74BTBEmxtoIw943KpX/alhi00bhVjyhIYyN0Z3fwKW3kwPTzKQt58/uqIOqexostN+3tL/1LFnRk8+CoD5mD+PS05+0lf//YKk7MJ/63y2QwS9tA8QU+Km6WJvkAk1+yAioUj7kK5cP3fZdUOcoXNzMungsGNX49RCVTBzdHr6VaTlmRvxdLnDkYDlfTjL5HRf8uaE17eSfYab+tgzTTiBR6lEKCp6S+d7nr6WHO2cd2C5GCI1P8h
+          # Account of Argo Workflows. The access key ID is not secret.
+          - apiVersion: bitnami.com/v1alpha1
+            kind: SealedSecret
+            metadata:
+              name: versitygw-argo-workflows
+              namespace: "{{ .Release.Namespace }}"
+            spec:
+              encryptedData:
+                secretKey: AgCBPQ8w1563ybGDyrAu84ksr8ghX2J/P4bEe53y+ZGGAMkuyeQYoF01FbhwxcX6zLJk3kexNZv9x8Gkjt/+o3IqOMloqqnvj4JrrryjS9V0q9dZ3Alcenm6WU623VZAv0ok/44qfgMEumASWM6mTO7SAaTSY5WK8lrXPER5A2jS7dRBt95MOEri947A7oBmzjF1YWCGbZN98RkUASNCKlq4Z5cG/w9YfAUnS96U+Ki90QsLCdWrsT4oP17C70NOFX9wCbv2AyMtw8Cyk/LIUFnI8KHI4scIH3ej321937v2ErkpYWbuMXgjCZQ+0F2EZjQR+uAvyFdkDJSLEwAoU0YzWXTlTj45TLL1VfYeq6U+F9w+iuZMIZbp6yifwvOs+skLJgnJgYxs0tufodgOMRUjKqWCkXt8VXWabfJRfzm5MBlL47fD3ulT8g+3XSujZGzvydbijPdXD8u+SwgvBcCXCgpa8MHZzEp+V65CYYYMdcEGKawE/MWDyUnRCcM+oWeC3P3xcMHN5+NHIiA9vIIcDZSOL6QpR94KCr9cQQgCa0bWV+g5+s4D5uEKMbHY1bP9CP/FrQqM7ixkFaUxWHzMvW/YuwwGFP9LwKNzQo+aNNYkcyCgC+TvYKGSRNsS5c6V6rRLokkGMwVC4CEJTFWCTnrB3X00pf/qeMgXB6/tvW5DXv+yFxHcNAnmeRLlV3PRclI3vhsfWnizsDZ3wo4A7SzDjxywkcG5dvsq2qCNHOaMzz4ldG5l
+          # Creates the accounts and buckets. Safe to run again. A change to
+          # this job alone needs a manual sync of the Application.
+          - apiVersion: batch/v1
+            kind: Job
+            metadata:
+              name: versitygw-accounts
+              namespace: "{{ .Release.Namespace }}"
+              annotations:
+                argocd.argoproj.io/hook: PostSync
+                argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+            spec:
+              backoffLimit: 5
+              activeDeadlineSeconds: 300
+              template:
+                spec:
+                  restartPolicy: OnFailure
+                  automountServiceAccountToken: false
+                  securityContext:
+                    runAsNonRoot: true
+                    runAsUser: 1000
+                    runAsGroup: 1000
+                    seccompProfile:
+                      type: RuntimeDefault
+                  containers:
+                    - name: accounts
+                      image: ghcr.io/versity/versitygw:v1.11.0
+                      command: ["sh", "-c"]
+                      args:
+                        - |
+                          set -u
+                          ensure() {
+                            account="$1"; secret="$2"; bucket="$3"
+                            if out=$(versitygw admin create-user --access "$account" --secret "$secret" --role user 2>&1); then
+                              echo "account $account created"
+                            else
+                              case "$out" in
+                                *XAdminUserExists*) versitygw admin update-user --access "$account" --secret "$secret" --role user || exit 1
+                                                    echo "account $account updated" ;;
+                                *) echo "$out"; exit 1 ;;
+                              esac
+                            fi
+                            if out=$(versitygw admin create-bucket --owner "$account" --bucket "$bucket" 2>&1); then
+                              echo "bucket $bucket created"
+                            else
+                              case "$out" in
+                                *BucketAlreadyExists*|*BucketAlreadyOwnedByYou*)
+                                  versitygw admin change-bucket-owner --bucket "$bucket" --owner "$account" || exit 1
+                                  echo "bucket $bucket owner confirmed" ;;
+                                *) echo "$out"; exit 1 ;;
+                              esac
+                            fi
+                          }
+                          ensure argo-workflows "$ARGO_WORKFLOWS_SECRET_KEY" argo-workflows
+                      env:
+                        - name: ADMIN_ENDPOINT_URL
+                          value: http://versitygw:7070
+                        - name: ADMIN_ACCESS_KEY_ID
+                          valueFrom:
+                            secretKeyRef:
+                              name: versitygw-root
+                              key: rootAccessKeyId
+                        - name: ADMIN_SECRET_ACCESS_KEY
+                          valueFrom:
+                            secretKeyRef:
+                              name: versitygw-root
+                              key: rootSecretAccessKey
+                        - name: ARGO_WORKFLOWS_SECRET_KEY
+                          valueFrom:
+                            secretKeyRef:
+                              name: versitygw-argo-workflows
+                              key: secretKey
+                      resources:
+                        requests:
+                          cpu: 10m
+                          memory: 32Mi
+                        limits:
+                          memory: 128Mi
   destination:
     server: https://kubernetes.default.svc
     namespace: versitygw
