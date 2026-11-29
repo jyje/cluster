@@ -33,6 +33,7 @@ spec:
             - authentik-airflow-oidc
             - authentik-litellm-oidc
             - authentik-grafana-oidc
+            - authentik-argo-workflows-oidc
           # RBAC group hierarchy — no credentials involved, so a plain
           # ConfigMap (not a SealedSecret) is the right home for it.
           configMaps:
@@ -400,6 +401,23 @@ spec:
               template:
                 metadata:
                   name: authentik-gameplane-oidc
+                type: Opaque
+
+          # Sign-in for Argo Workflows. The Argo server needs a client secret (a
+          # confidential client), so the blueprint is sealed with the secret
+          # inside it. The same secret is sealed again as argo-server-sso in the
+          # Argo Workflows Application. The application is bound to
+          # AuthentikAdmin (and ClusterAdmin through the group hierarchy) only.
+          - apiVersion: bitnami.com/v1alpha1
+            kind: SealedSecret
+            metadata:
+              name: authentik-argo-workflows-oidc
+            spec:
+              encryptedData:
+                argo-workflows-oidc.yaml: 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
+              template:
+                metadata:
+                  name: authentik-argo-workflows-oidc
                 type: Opaque
 
           # Sign-in for Airflow. Airflow needs a client secret (a confidential

@@ -1,0 +1,92 @@
+# Argo Workflows
+
+[한국어](argo-workflows-ko.md)
+
+Argo Workflows runs as a manual pilot. The Application is
+[`argo-workflows.yaml`](../../clusters/r4spi/apps/argo-workflows.yaml). Tracking
+issue: [#466](https://github.com/jyje/cluster/issues/466).
+
+## Overview
+
+| Item | Value |
+| --- | --- |
+| Address | <https://workflows.app.jyje.online> |
+| Namespace | `workflows` (controller, server and workflow Pods) |
+| Sign-in | authentik only, `AuthentikAdmin` and `ClusterAdmin` |
+| Artifacts and logs | bucket `argo-workflows` of the [S3 gateway](versitygw.md) |
+| Workflow ServiceAccount | `argo-workflow` (set by default) |
+
+The chart runs with `singleNamespace: true`. The controller and the server have
+Roles in `workflows`, not cluster wide access to Pods or Secrets. The cost is that
+anyone who may submit a workflow can mount a Secret of that namespace, so keep
+submission to administrators.
+
+## Limits
+
+| Limit | Value |
+| --- | --- |
+| Workflows running at once | 4 |
+| Pods per workflow at once | 2 |
+| Pods in the namespace, controller and server included | 12 |
+| Run time of a workflow | 1 hour |
+| Successful Pods | deleted at once |
+| Finished workflows | success 1 day, failure 7 days |
+| Container defaults | 50m CPU and 128Mi, memory limit 512Mi |
+
+Do not schedule frequent or high volume workflows. Every workflow writes to the
+cluster datastore, and the storage is slow for small files.
+
+## Run a sample
+
+Submit this from the UI (namespace `workflows`). It writes an artifact and a log.
+
+```yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata:
+  generateName: sample-
+spec:
+  entrypoint: main
+  templates:
+    - name: main
+      container:
+        image: busybox:1.37.0
+        command: [sh, -c]
+        args: ["echo hello | tee /tmp/hello.txt"]
+      outputs:
+        artifacts:
+          - name: hello
+            path: /tmp/hello.txt
+```
+
+## Stored objects are not cleaned up
+
+Deleting a workflow, by hand or by its lifetime, does not delete its logs and
+artifacts in the bucket. After that the UI cannot show them. There is no workflow
+archive database. Check the size of the bucket now and then and remove old
+prefixes with an S3 client and the account of the bucket.
+
+## Change a secret
+
+All values are SealedSecrets (see
+[introduction.md](../introduction.md#secrets)).
+
+- **OAuth client secret:** reseal the blueprint
+  `authentik-argo-workflows-oidc` in `authentik.yaml` and `argo-server-sso` in
+  `argo-workflows.yaml` with the same value.
+- **S3 secret key:** reseal `argo-workflows-s3` in `argo-workflows.yaml` and
+  `versitygw-argo-workflows` in `versitygw.yaml` with the same value. Then check
+  the log of the `versitygw-accounts` Job. If it ran before the new Secret
+  arrived, sync the `versitygw` Application again.
+
+## Verify
+
+```bash
+kubectl -n argocd get application argo-workflows
+```
+
+```bash
+kubectl -n workflows get pods,workflows,ingress,certificate
+```
+
+After a change, sign in, run the sample and open its log and artifact.

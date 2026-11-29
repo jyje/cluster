@@ -1,0 +1,90 @@
+# Argo Workflows
+
+[English](argo-workflows.md)
+
+Argo Workflows는 수동 시범 운영 중입니다. Application은
+[`argo-workflows.yaml`](../../clusters/r4spi/apps/argo-workflows.yaml)이고,
+추적 이슈는 [#466](https://github.com/jyje/cluster/issues/466)입니다.
+
+## 개요
+
+| 항목 | 값 |
+| --- | --- |
+| 주소 | <https://workflows.app.jyje.online> |
+| 네임스페이스 | `workflows` (controller, server, workflow Pod) |
+| 로그인 | authentik만 사용, `AuthentikAdmin`과 `ClusterAdmin` |
+| artifact와 로그 | [S3 게이트웨이](versitygw-ko.md)의 `argo-workflows` bucket |
+| workflow ServiceAccount | `argo-workflow` (기본값) |
+
+차트는 `singleNamespace: true`로 동작합니다. controller와 server는 Pod나 Secret에
+대한 클러스터 전체 권한 없이 `workflows`의 Role만 가집니다. 대신 workflow를 제출할
+수 있는 사람은 같은 네임스페이스의 Secret을 마운트할 수 있으므로, 제출 권한은
+관리자에게만 줍니다.
+
+## 제한
+
+| 제한 | 값 |
+| --- | --- |
+| 동시에 실행하는 workflow | 4개 |
+| workflow당 동시 Pod | 2개 |
+| 네임스페이스의 Pod (controller, server 포함) | 12개 |
+| workflow 실행 시간 | 1시간 |
+| 성공한 Pod | 바로 삭제 |
+| 끝난 workflow | 성공 1일, 실패 7일 |
+| 컨테이너 기본값 | CPU 50m, 메모리 128Mi, 메모리 limit 512Mi |
+
+자주 실행하거나 양이 많은 workflow는 예약하지 않습니다. workflow마다 클러스터
+datastore에 쓰기가 생기고, 저장소는 작은 파일에 느립니다.
+
+## 샘플 실행
+
+UI에서 `workflows` 네임스페이스에 제출합니다. artifact와 로그가 하나씩 생깁니다.
+
+```yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata:
+  generateName: sample-
+spec:
+  entrypoint: main
+  templates:
+    - name: main
+      container:
+        image: busybox:1.37.0
+        command: [sh, -c]
+        args: ["echo hello | tee /tmp/hello.txt"]
+      outputs:
+        artifacts:
+          - name: hello
+            path: /tmp/hello.txt
+```
+
+## 저장된 객체는 자동 삭제되지 않음
+
+workflow를 직접 지우거나 보관 기간이 지나 지워져도 bucket의 로그와 artifact는 남습니다.
+그 뒤에는 UI에서 볼 수 없습니다. workflow archive 데이터베이스는 없습니다. bucket
+용량을 가끔 확인하고, bucket 계정으로 S3 클라이언트를 사용해 오래된 prefix를 지웁니다.
+
+## Secret 변경
+
+모든 값은 SealedSecret입니다([introduction.md](../introduction.md#secrets) 참고).
+
+- **OAuth client secret:** `authentik.yaml`의 blueprint
+  `authentik-argo-workflows-oidc`와 `argo-workflows.yaml`의 `argo-server-sso`를 같은
+  값으로 다시 봉인합니다.
+- **S3 secret key:** `argo-workflows.yaml`의 `argo-workflows-s3`와 `versitygw.yaml`의
+  `versitygw-argo-workflows`를 같은 값으로 다시 봉인합니다. 그다음
+  `versitygw-accounts` Job 로그를 확인합니다. 새 Secret이 반영되기 전에 실행됐다면
+  `versitygw` Application을 다시 sync합니다.
+
+## 확인
+
+```bash
+kubectl -n argocd get application argo-workflows
+```
+
+```bash
+kubectl -n workflows get pods,workflows,ingress,certificate
+```
+
+변경 후에는 로그인하고 샘플을 실행한 뒤 로그와 artifact를 열어 봅니다.
