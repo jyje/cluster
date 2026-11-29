@@ -32,6 +32,7 @@ spec:
             - authentik-owner
             - authentik-airflow-oidc
             - authentik-litellm-oidc
+            - authentik-grafana-oidc
           # RBAC group hierarchy — no credentials involved, so a plain
           # ConfigMap (not a SealedSecret) is the right home for it.
           configMaps:
@@ -433,6 +434,23 @@ spec:
               template:
                 metadata:
                   name: authentik-litellm-oidc
+                type: Opaque
+
+          # Sign-in for Grafana. Grafana needs a client secret (a confidential
+          # client), so the blueprint is sealed with the secret inside it. The
+          # same secret is sealed again as grafana-oidc in the Grafana
+          # Application. The application is bound to AuthentikAdmin (and
+          # ClusterAdmin through the group hierarchy) only.
+          - apiVersion: bitnami.com/v1alpha1
+            kind: SealedSecret
+            metadata:
+              name: authentik-grafana-oidc
+            spec:
+              encryptedData:
+                grafana-oidc.yaml: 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
+              template:
+                metadata:
+                  name: authentik-grafana-oidc
                 type: Opaque
 
           # The owner account blueprint: matched by email, promoted to
