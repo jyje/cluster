@@ -46,6 +46,81 @@ spec:
                 pod-security.kubernetes.io/enforce: privileged
               annotations:
                 argocd.argoproj.io/sync-options: Delete=false
+          # Interim alerts on the v1 metrics, until the operator chart ships its
+          # own. Remove this block then. Tracking issue: #470.
+          - apiVersion: monitoring.coreos.com/v1
+            kind: PrometheusRule
+            metadata:
+              name: pifanctl-interim
+              labels:
+                release: prometheus
+            spec:
+              groups:
+                - name: pifanctl-interim.rules
+                  rules:
+                    - record: pifanctl:node_temperature_max_celsius:max
+                      expr: max(pifanctl_node_temperature_max_celsius)
+                - name: pifanctl-interim.alerts
+                  rules:
+                    - alert: PifanctlNodeHot
+                      expr: max by (node) (pifanctl_node_temperature_max_celsius) > 75
+                      for: 10m
+                      labels:
+                        severity: warning
+                      annotations:
+                        summary: "{{ $labels.node }} has been above 75°C for 10 minutes"
+                        description: "{{ $labels.node }} is at {{ $value | printf \"%.1f\" }}°C. Check the fan, airflow and workload placement."
+                    - alert: PifanctlNodeCritical
+                      expr: max by (node) (pifanctl_node_temperature_max_celsius) > 82
+                      for: 2m
+                      labels:
+                        severity: critical
+                      annotations:
+                        summary: "{{ $labels.node }} is above 82°C and close to throttling"
+                        description: "{{ $labels.node }} is at {{ $value | printf \"%.1f\" }}°C."
+                    - alert: PifanctlTemperatureMissing
+                      expr: absent(pifanctl_node_temperature_max_celsius)
+                      for: 10m
+                      labels:
+                        severity: critical
+                      annotations:
+                        summary: "No node temperature is reported"
+                        description: "Either no pifanctl agent runs, or its metrics are not scraped. Overheating would go unnoticed."
+                    - alert: PifanctlFanNotReady
+                      expr: max by (fan, node) (pifanctl_worker_fan_ready) == 0
+                      for: 5m
+                      labels:
+                        severity: critical
+                      annotations:
+                        summary: "Fan {{ $labels.fan }} on {{ $labels.node }} is not regulating"
+                        description: "The v1 worker has reported that fan regulation is unhealthy for 5 minutes."
+                    - alert: PifanctlFanStalled
+                      expr: |-
+                        max by (fan, node) (pifanctl_worker_fan_duty_percent) >= 30
+                        and on (fan, node) max by (fan, node) (pifanctl_worker_fan_rpm) == 0
+                        and on (fan, node) max by (fan, node) (pifanctl_worker_fan_tachometer_ready) == 1
+                      for: 5m
+                      labels:
+                        severity: critical
+                      annotations:
+                        summary: "Fan {{ $labels.fan }} on {{ $labels.node }} does not turn"
+                        description: "The requested duty is 30% or more, but the tachometer has read 0 RPM for 5 minutes."
+                    - alert: PifanctlFanTachometerLost
+                      expr: max by (fan, node) (pifanctl_worker_fan_tachometer_ready) == 0
+                      for: 30m
+                      labels:
+                        severity: warning
+                      annotations:
+                        summary: "No tachometer reading from fan {{ $labels.fan }} on {{ $labels.node }}"
+                        description: "A stalled fan cannot be detected while the tachometer is unavailable."
+                    - alert: PifanctlFanWorkerMissing
+                      expr: absent(pifanctl_worker_fan_ready)
+                      for: 10m
+                      labels:
+                        severity: critical
+                      annotations:
+                        summary: "No pifanctl fan worker reports"
+                        description: "Either no v1 fan worker runs, or its metrics are not scraped. The fan may be unmanaged."
           - apiVersion: pifanctl.jyje.online/v1
             kind: Fan
             metadata:

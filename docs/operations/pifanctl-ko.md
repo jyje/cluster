@@ -21,6 +21,23 @@
 노드 값 중 높은 쪽을 쓰고, Prometheus에 닿지 못하면 자기 노드를, 아무것도 읽을
 수 없으면 팬을 최대 속도로 돌립니다. 컨트롤러가 멈추면 팬은 최대 속도로 남습니다.
 
+## 모니터링 (임시)
+
+팬은 이제 v1 오퍼레이터가 제어하지만, 위 대시보드는 아직 옛 차트에서 나옵니다. 그래서 팬, 제어 소스, 폴백 패널에는 데이터가 없습니다. 추적 이슈: #470.
+
+오퍼레이터 차트가 자체 대시보드와 알림을 제공할 때까지, 알림은 `clusters/r4spi/apps/pifanctl-v1-staging.yaml`의 `pifanctl-interim` PrometheusRule에서 나옵니다. 옛 규칙은 꺼 두었습니다.
+
+| 알림 | 발생 조건 |
+| --- | --- |
+| `PifanctlNodeHot`, `PifanctlNodeCritical` | 노드가 10분 넘게 75 °C 초과, 또는 2분 넘게 82 °C 초과 |
+| `PifanctlTemperatureMissing` | 노드 온도가 10분 동안 들어오지 않음 |
+| `PifanctlFanNotReady` | 팬 worker가 5분 동안 제어 비정상을 보고 |
+| `PifanctlFanStalled` | 듀티가 30% 이상인데 타코미터가 5분 동안 0 RPM |
+| `PifanctlFanTachometerLost` | 타코미터 값이 30분 동안 없음 |
+| `PifanctlFanWorkerMissing` | 팬 worker 지표가 10분 동안 들어오지 않음 |
+
+팬 상태는 `pifanctl_worker_fan_duty_percent`, `pifanctl_worker_fan_rpm`, `pifanctl_worker_fan_ready`를 조회합니다.
+
 ## 일상 운영
 
 - **팬이 클러스터를 따르고 있나?** 대시보드의 "Where the controller got its
