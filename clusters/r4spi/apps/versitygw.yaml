@@ -1,0 +1,54 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: versitygw
+spec:
+  project: ai
+  source:
+    repoURL: https://github.com/jyje/cluster
+    targetRevision: main
+    path: helm/versity/versitygw-0.4.13
+    helm:
+      valueFiles:
+        - values.yaml
+      valuesObject:
+        # S3 gateway over a POSIX volume. Cluster internal only: the ingress,
+        # the admin API and the web UI stay off. Tracking issue: #462.
+        replicaCount: 1
+        # The volume is ReadWriteOnce, so never run two gateways side by side.
+        strategy:
+          type: Recreate
+        image:
+          # The chart defaults to "latest". Keep this pinned.
+          tag: v1.11.0
+        auth:
+          existingSecret: versitygw-root
+        persistence:
+          storageClassName: subdir-usb
+          # NFS does not enforce this size.
+          size: 50Gi
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            memory: 512Mi
+        extraResources:
+          # Root credentials of the gateway.
+          - apiVersion: bitnami.com/v1alpha1
+            kind: SealedSecret
+            metadata:
+              name: versitygw-root
+              namespace: "{{ .Release.Namespace }}"
+            spec:
+              encryptedData:
+                rootAccessKeyId: AgCRuQEdK75jZ2tWBZ8fBanpzvH0ZsDiLTZiIH7+awxfDLsBSOwE9xQVEVuAibdpxNNPYPm1K1OtMNtxlrLtFeJAfjQauubeMGvlKxH2w7GU8xJ9dcTZEXMAvx1bA7Pb8H0cPo/2A5maGm4+lO9uLHFi7iqZAwdVz3q0WzUKHmHsH/+vhP+7rOy3IBF4R2nb+t5dpqPg96/wyWXpiUbLbwqfUF4FLt1getzXM63rSmUeCGFERJowbZheENd/+lYp5Ijbgk2nGiF0y9QU9l783o818kxo4ktgoHhBe2bNp4Cfi3tshSLuRUYlC9GH9L07oep5fy2B4wsk0TONX6fs7YW89NOlQPXj672O2QcNiclk2sEKng7fiS/dGVC9uwBVuWhzXmtmGRyV427AYV0xsns4i3rszbMwlgXOP5zMdte6arH4L7JMk0Rnj4DZo+UtA69X4GQ9LVVt6H+G3iLrVZay3FqcUfGVsVL0hwLBrJwHOsgPTCYFMApEaA0LQtSnPycj0zlhs/6OqXaDY49MxyukwrYcXhXmYtx6DY0dlFI/1LToy7+fSQiyCULb4KGjCrgFO1izaxKIsvrMAH8Ajde5Zz8CZpl/DI/R4toe+ClP44hfImTAfr/CgDcwZ5UpWKAh9LAGeE38z/gRq9eCCJnj1PLhglds9F92ALdqt0Kwkd+N5a41Qpj9uawBMSNYDFGOEQ+Rgie2aB1b6E3vgosqE2UFrA==
+                rootSecretAccessKey: AgBi9scyXE3IXXgNla5/2YXkedqAdy7QtuKmz26lK0RQ9b23YyEQO8Lq2a26BLRFcgj42PxXhRvWjAMnIqciv/vasEkTKSRMfGBIAMfSQ1Z/6Cdp+i3o/CzFA2WAzdtellEXP/A64J9NP1/GHIehKCx7g6iOQS/bxIQ4zJYGlIm6dNm5mgoe3RGMgkFE7l89uMZPmHD81cCfGNglfDeSczgChz0E1NzuqZIBHZTMBVoweqsRWY5bEr1zcqdqkIKDNcz7EgyxWs2m937qJ5gCDaaavzhrGwp19jFw4qBtFADBtaZCj5Q4zMynhyIGKB0FD3SKgMYYD1xKHxO/CfW4+ZnDNEw03FHyGgFQtS/9aqOJaOF921tePyJi2lptgErZBB7Rnb89HBayDOehPZjTE6UuAhjse5sxtV2dhDvpK/+yum5W7xRL0LNARR3lhvW6nXGLlfqTdaDKrOzzDkM0YABst4WRjXaCZKnEBU2LdQGZgcaLv6rj1awFPs99ZgVoXvT74BTBEmxtoIw943KpX/alhi00bhVjyhIYyN0Z3fwKW3kwPTzKQt58/uqIOqexostN+3tL/1LFnRk8+CoD5mD+PS05+0lf//YKk7MJ/63y2QwS9tA8QU+Km6WJvkAk1+yAioUj7kK5cP3fZdUOcoXNzMungsGNX49RCVTBzdHr6VaTlmRvxdLnDkYDlfTjL5HRf8uaE17eSfYab+tgzTTiBR6lEKCp6S+d7nr6WHO2cd2C5GCI1P8h
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: versitygw
+  syncPolicy:
+    automated:
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

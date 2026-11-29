@@ -57,5 +57,6 @@ Top-level groups vendored here (dependency charts excluded). Check each group fo
 | portainer | portainer | https://portainer.github.io/k8s/ |
 | qdrant | qdrant | https://qdrant.github.io/qdrant-helm |
 | sealed-secrets | sealed-secrets | https://bitnami.github.io/sealed-secrets |
+| versity | versity | oci://ghcr.io/versity/versitygw/charts/versitygw (OCI-only; patched for extraResources) |
 | seaweedfs | seaweedfs | https://seaweedfs.github.io/seaweedfs/helm |
 | seaweedfs | seaweedfs-csi-driver | https://seaweedfs.github.io/seaweedfs-csi-driver/helm |
