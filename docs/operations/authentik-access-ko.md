@@ -65,6 +65,7 @@
 | --- | --- | --- |
 | Airflow | `Admin` | [airflow-ko.md](airflow-ko.md) |
 | LiteLLM | `proxy_admin` | [litellm-sso-ko.md](litellm-sso-ko.md) |
+| Grafana | 서버 관리자(`GrafanaAdmin`) | [grafana-sso-ko.md](grafana-sso-ko.md) |
 
 ## 문제 해결
 
