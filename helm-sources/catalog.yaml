@@ -56,6 +56,9 @@ repositories:
   qdrant:
     type: http
     url: https://qdrant.github.io/qdrant-helm
+  versity:
+    type: oci
+    url: oci://ghcr.io/versity/versitygw/charts
 
 charts:
   airflow:
@@ -191,3 +194,9 @@ charts:
     chart: qdrant
     applications:
       - clusters/r4spi/apps/qdrant.yaml
+  versitygw:
+    repository: versity
+    group: versity
+    chart: versitygw
+    applications:
+      - clusters/r4spi/apps/versitygw.yaml
