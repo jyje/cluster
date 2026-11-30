@@ -16,8 +16,8 @@ Argo Workflows는 수동 시범 운영 중이며 Application이 두 개입니다
 | 항목 | 값 |
 | --- | --- |
 | 주소 | <https://workflows.app.jyje.online> |
-| control plane 네임스페이스 | `argo-workflows` (controller, server, Ingress, 로그인) |
-| data plane 네임스페이스 | `workflow-01` (workflow Pod, S3 계정, quota) |
+| control plane 네임스페이스 | `argo-workflows` (controller, server, Ingress, OAuth client) |
+| data plane 네임스페이스 | `workflow-01` (workflow Pod, 로그인 규칙, S3 계정, quota) |
 | 로그인 | authentik만 사용, `AuthentikAdmin`과 `ClusterAdmin` |
 | artifact와 로그 | [S3 게이트웨이](versitygw-ko.md)의 `argo-workflows` bucket |
 | workflow ServiceAccount | `argo-workflow` (기본값) |
@@ -40,6 +40,10 @@ ClusterWorkflowTemplate CRD는 설치된 상태를 유지해야 합니다
 차트는 자기 네임스페이스에만 Role을 만듭니다. `workflow-01`에서 controller, server,
 관리자, workflow Pod가 쓰는 Role은 data plane Application에 선언합니다. 차트를 올릴
 때마다 차트를 렌더링해 Role을 비교합니다.
+
+`--managed-namespace`를 쓰면 server는 로그인용 ServiceAccount
+(`workflows.argoproj.io/rbac-rule`)와 token Secret을 `workflow-01`에서 찾습니다. 그래서
+`argo-admin`은 data plane Application에 둡니다.
 
 ## 제한
 
