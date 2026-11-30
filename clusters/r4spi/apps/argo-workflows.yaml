@@ -13,9 +13,8 @@ spec:
         - values.yaml
       valuesObject:
         # A manual pilot. The controller, the server and the workflow Pods share
-        # one namespace, so neither component gets cluster wide access to Pods or
-        # Secrets. Anyone who may submit a workflow can mount the Secrets of this
-        # namespace, so only administrators may submit. Tracking issue: #466.
+        # one namespace. Anyone who may submit a workflow can mount the Secrets of
+        # this namespace, so only administrators may submit. Tracking issue: #466.
         singleNamespace: true
         createAggregateRoles: false
         images:
@@ -27,10 +26,14 @@ spec:
           serviceAccount:
             create: true
             name: argo-workflow
+            # The token Secret that the executor mounts (see workflowDefaults).
+            createSecret: true
         controller:
           parallelism: 4
+          # Installs the ClusterWorkflowTemplate CRD. The controller and the
+          # server wait for it at start and do not become ready without it.
           clusterWorkflowTemplates:
-            enabled: false
+            enabled: true
           resources:
             requests:
               cpu: 50m
@@ -41,6 +44,11 @@ spec:
           workflowDefaults:
             spec:
               serviceAccountName: argo-workflow
+              # Workflow containers get no ServiceAccount token. Only the
+              # executor containers mount one.
+              automountServiceAccountToken: false
+              executor:
+                serviceAccountName: argo-workflow
               parallelism: 2
               activeDeadlineSeconds: 3600
               podGC:
@@ -99,7 +107,7 @@ spec:
               - email
             rbac:
               enabled: true
-              # The server may read these Secrets only.
+              # Secrets that the server reads for sign-in and artifacts.
               secretWhitelist:
                 - argo-server-sso
                 - argo-admin.service-account-token
