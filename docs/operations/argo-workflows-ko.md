@@ -2,22 +2,25 @@
 
 [English](argo-workflows.md)
 
-Argo Workflows는 수동 시범 운영 중입니다. Application은
-[`argo-workflows.yaml`](../../clusters/r4spi/apps/argo-workflows.yaml)이고,
-추적 이슈는 [#466](https://github.com/jyje/cluster/issues/466)입니다.
+Argo Workflows는 수동 시범 운영 중이며 Application이 두 개입니다.
+
+- [`argo-workflows.yaml`](../../clusters/r4spi/apps/argo-workflows.yaml): control plane
+- [`argo-workflows-workflow-01.yaml`](../../clusters/r4spi/apps/argo-workflows-workflow-01.yaml):
+  data plane
+
+추적 이슈: [#466](https://github.com/jyje/cluster/issues/466),
+[#475](https://github.com/jyje/cluster/issues/475).
 
 ## 개요
 
 | 항목 | 값 |
 | --- | --- |
 | 주소 | <https://workflows.app.jyje.online> |
-| 네임스페이스 | `workflows` (controller, server, workflow Pod) |
+| control plane 네임스페이스 | `argo-workflows` (controller, server, Ingress, 로그인) |
+| data plane 네임스페이스 | `workflow-01` (workflow Pod, S3 계정, quota) |
 | 로그인 | authentik만 사용, `AuthentikAdmin`과 `ClusterAdmin` |
 | artifact와 로그 | [S3 게이트웨이](versitygw-ko.md)의 `argo-workflows` bucket |
 | workflow ServiceAccount | `argo-workflow` (기본값) |
-
-차트는 `singleNamespace: true`로 동작합니다. workflow를 제출할 수 있는 사람은 같은
-네임스페이스의 Secret을 마운트할 수 있으므로, 제출 권한은 관리자에게만 줍니다.
 
 workflow의 작업 컨테이너에는 기본적으로 ServiceAccount 토큰을 넣지 않습니다.
 executor 컨테이너만 `argo-workflow`의 토큰을 마운트합니다. workflow에서 이 기본값을
@@ -27,13 +30,24 @@ ClusterWorkflowTemplate CRD는 설치된 상태를 유지해야 합니다
 (`controller.clusterWorkflowTemplates.enabled`). 없으면 controller와 server가 준비
 상태가 되지 않습니다.
 
+## 네임스페이스
+
+차트는 `singleNamespace: true`로 동작하고, controller와 server에
+`--managed-namespace workflow-01`을 줍니다. 다른 네임스페이스의 workflow는 처리하지
+않습니다. workflow를 제출할 수 있는 사람은 `workflow-01`의 Secret을 마운트할 수
+있으므로, 제출 권한은 관리자에게만 줍니다.
+
+차트는 자기 네임스페이스에만 Role을 만듭니다. `workflow-01`에서 controller, server,
+관리자, workflow Pod가 쓰는 Role은 data plane Application에 선언합니다. 차트를 올릴
+때마다 차트를 렌더링해 Role을 비교합니다.
+
 ## 제한
 
 | 제한 | 값 |
 | --- | --- |
 | 동시에 실행하는 workflow | 4개 |
 | workflow당 동시 Pod | 2개 |
-| 네임스페이스의 Pod (controller, server 포함) | 12개 |
+| `workflow-01`의 Pod | 10개 |
 | workflow 실행 시간 | 1시간 |
 | 성공한 Pod | 바로 삭제 |
 | 끝난 workflow | 성공 1일, 실패 7일 |
@@ -44,7 +58,7 @@ datastore에 쓰기가 생기고, 저장소는 작은 파일에 느립니다.
 
 ## 샘플 실행
 
-UI에서 `workflows` 네임스페이스에 제출합니다. artifact와 로그가 하나씩 생깁니다.
+UI에서 `workflow-01` 네임스페이스에 제출합니다. artifact와 로그가 하나씩 생깁니다.
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -78,7 +92,7 @@ workflow를 직접 지우거나 보관 기간이 지나 지워져도 bucket의 �
 - **OAuth client secret:** `authentik.yaml`의 blueprint
   `authentik-argo-workflows-oidc`와 `argo-workflows.yaml`의 `argo-server-sso`를 같은
   값으로 다시 봉인합니다.
-- **S3 secret key:** `argo-workflows.yaml`의 `argo-workflows-s3`와 `versitygw.yaml`의
+- **S3 secret key:** `argo-workflows-workflow-01.yaml`의 `argo-workflows-s3`와 `versitygw.yaml`의
   `versitygw-argo-workflows`를 같은 값으로 다시 봉인합니다. 그다음
   `versitygw-accounts` Job 로그를 확인합니다. 새 Secret이 반영되기 전에 실행됐다면
   `versitygw` Application을 다시 sync합니다.
@@ -86,11 +100,15 @@ workflow를 직접 지우거나 보관 기간이 지나 지워져도 bucket의 �
 ## 확인
 
 ```bash
-kubectl -n argocd get application argo-workflows
+kubectl -n argocd get application argo-workflows argo-workflows-workflow-01
 ```
 
 ```bash
-kubectl -n workflows get pods,workflows,ingress,certificate
+kubectl -n argo-workflows get pods,ingress,certificate
+```
+
+```bash
+kubectl -n workflow-01 get pods,workflows,resourcequota
 ```
 
 변경 후에는 로그인하고 샘플을 실행한 뒤 로그와 artifact를 열어 봅니다.

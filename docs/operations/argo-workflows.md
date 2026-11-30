@@ -2,16 +2,23 @@
 
 [한국어](argo-workflows-ko.md)
 
-Argo Workflows runs as a manual pilot. The Application is
-[`argo-workflows.yaml`](../../clusters/r4spi/apps/argo-workflows.yaml). Tracking
-issue: [#466](https://github.com/jyje/cluster/issues/466).
+Argo Workflows runs as a manual pilot with two Applications:
+
+- [`argo-workflows.yaml`](../../clusters/r4spi/apps/argo-workflows.yaml): the
+  control plane
+- [`argo-workflows-workflow-01.yaml`](../../clusters/r4spi/apps/argo-workflows-workflow-01.yaml):
+  the data plane
+
+Tracking issues: [#466](https://github.com/jyje/cluster/issues/466),
+[#475](https://github.com/jyje/cluster/issues/475).
 
 ## Overview
 
 | Item | Value |
 | --- | --- |
 | Address | <https://workflows.app.jyje.online> |
-| Namespace | `workflows` (controller, server and workflow Pods) |
+| Control plane namespace | `argo-workflows` (controller, server, ingress, sign-in) |
+| Data plane namespace | `workflow-01` (workflow Pods, S3 account, quota) |
 | Sign-in | authentik only, `AuthentikAdmin` and `ClusterAdmin` |
 | Artifacts and logs | bucket `argo-workflows` of the [S3 gateway](versitygw.md) |
 | Workflow ServiceAccount | `argo-workflow` (set by default) |
@@ -27,13 +34,25 @@ The ClusterWorkflowTemplate CRD must stay installed
 (`controller.clusterWorkflowTemplates.enabled`). Without it the controller and the
 server never become ready.
 
+## Namespaces
+
+The chart runs with `singleNamespace: true`, and the controller and the server get
+`--managed-namespace workflow-01`. Workflows in any other namespace are ignored.
+Anyone who may submit a workflow can mount a Secret of `workflow-01`, so keep
+submission to administrators.
+
+The chart creates Roles only in its own namespace. The data plane Application
+declares the Roles that the controller, the server, the administrator and the
+workflow Pods need in `workflow-01`. At every chart update, render the chart and
+compare its Roles with these.
+
 ## Limits
 
 | Limit | Value |
 | --- | --- |
 | Workflows running at once | 4 |
 | Pods per workflow at once | 2 |
-| Pods in the namespace, controller and server included | 12 |
+| Pods in `workflow-01` | 10 |
 | Run time of a workflow | 1 hour |
 | Successful Pods | deleted at once |
 | Finished workflows | success 1 day, failure 7 days |
@@ -44,7 +63,7 @@ cluster datastore, and the storage is slow for small files.
 
 ## Run a sample
 
-Submit this from the UI (namespace `workflows`). It writes an artifact and a log.
+Submit this from the UI (namespace `workflow-01`). It writes an artifact and a log.
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -80,7 +99,7 @@ All values are SealedSecrets (see
 - **OAuth client secret:** reseal the blueprint
   `authentik-argo-workflows-oidc` in `authentik.yaml` and `argo-server-sso` in
   `argo-workflows.yaml` with the same value.
-- **S3 secret key:** reseal `argo-workflows-s3` in `argo-workflows.yaml` and
+- **S3 secret key:** reseal `argo-workflows-s3` in `argo-workflows-workflow-01.yaml` and
   `versitygw-argo-workflows` in `versitygw.yaml` with the same value. Then check
   the log of the `versitygw-accounts` Job. If it ran before the new Secret
   arrived, sync the `versitygw` Application again.
@@ -88,11 +107,15 @@ All values are SealedSecrets (see
 ## Verify
 
 ```bash
-kubectl -n argocd get application argo-workflows
+kubectl -n argocd get application argo-workflows argo-workflows-workflow-01
 ```
 
 ```bash
-kubectl -n workflows get pods,workflows,ingress,certificate
+kubectl -n argo-workflows get pods,ingress,certificate
+```
+
+```bash
+kubectl -n workflow-01 get pods,workflows,resourcequota
 ```
 
 After a change, sign in, run the sample and open its log and artifact.
