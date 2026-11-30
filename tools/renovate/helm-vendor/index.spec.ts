@@ -88,6 +88,21 @@ describe("Helm vendor manager", () => {
     ).resolves.toContain(".Values.extraResources");
   });
 
+  it("creates values.yaml for an umbrella chart that ships none", async () => {
+    const chart = join(directory, "helm", "group", "demo-1.10.0");
+
+    await patchResources(chart, ["Chart.yaml"]);
+
+    await expect(readFile(join(chart, "values.yaml"), "utf8")).resolves.toBe(
+      "# The upstream chart ships no values.yaml. This file only carries the\n" +
+        "# extraResources patch.\n" +
+        "extraResources: []\n",
+    );
+    await expect(
+      readFile(join(chart, "templates", "extra-resources.yaml"), "utf8"),
+    ).resolves.toContain(".Values.extraResources");
+  });
+
   it("preserves native extraResources values, template and schema unchanged", async () => {
     const chart = join(directory, "helm", "group", "demo-1.10.0");
     const templates = join(chart, "templates");

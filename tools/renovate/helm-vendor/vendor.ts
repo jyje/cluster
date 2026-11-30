@@ -32,6 +32,12 @@ const extraResources = [
   "{{- end }}",
   "",
 ].join("\n");
+const generatedValues = [
+  "# The upstream chart ships no values.yaml. This file only carries the",
+  "# extraResources patch.",
+  "extraResources: []",
+  "",
+].join("\n");
 
 const applicationSchema = z.object({
   metadata: z.object({ name: z.string() }),
@@ -153,13 +159,23 @@ export async function patchResources(
   files: string[],
 ): Promise<void> {
   const valuesPath = join(directory, "values.yaml");
-  const values = parseDocument(await readFile(valuesPath, "utf8"));
+  // An umbrella chart can keep every setting in its subcharts and ship no
+  // values.yaml of its own (higress does).
+  const upstream = await readFile(valuesPath, "utf8").catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") {
+        throw error;
+      }
+      return undefined;
+    },
+  );
+  const values = parseDocument(upstream ?? generatedValues);
   if (values.errors.length) {
     throw new Error("Invalid chart values.yaml");
   }
   // Preserve the exact upstream contract. Rendering probes below validate it
   // without installing a competing renderer or replacing the upstream schema.
-  if (values.has("extraResources")) {
+  if (upstream !== undefined && values.has("extraResources")) {
     return;
   }
   await mkdir(join(directory, "templates"), { recursive: true });
