@@ -16,10 +16,16 @@ issue: [#466](https://github.com/jyje/cluster/issues/466).
 | Artifacts and logs | bucket `argo-workflows` of the [S3 gateway](versitygw.md) |
 | Workflow ServiceAccount | `argo-workflow` (set by default) |
 
-The chart runs with `singleNamespace: true`. The controller and the server have
-Roles in `workflows`, not cluster wide access to Pods or Secrets. The cost is that
-anyone who may submit a workflow can mount a Secret of that namespace, so keep
-submission to administrators.
+The chart runs with `singleNamespace: true`. Anyone who may submit a workflow can
+mount a Secret of that namespace, so keep submission to administrators.
+
+By default workflow containers get no ServiceAccount token. The executor
+containers mount the token of `argo-workflow`. A workflow can override this
+default, so review what you submit.
+
+The ClusterWorkflowTemplate CRD must stay installed
+(`controller.clusterWorkflowTemplates.enabled`). Without it the controller and the
+server never become ready.
 
 ## Limits
 

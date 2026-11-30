@@ -16,10 +16,16 @@ Argo Workflows는 수동 시범 운영 중입니다. Application은
 | artifact와 로그 | [S3 게이트웨이](versitygw-ko.md)의 `argo-workflows` bucket |
 | workflow ServiceAccount | `argo-workflow` (기본값) |
 
-차트는 `singleNamespace: true`로 동작합니다. controller와 server는 Pod나 Secret에
-대한 클러스터 전체 권한 없이 `workflows`의 Role만 가집니다. 대신 workflow를 제출할
-수 있는 사람은 같은 네임스페이스의 Secret을 마운트할 수 있으므로, 제출 권한은
-관리자에게만 줍니다.
+차트는 `singleNamespace: true`로 동작합니다. workflow를 제출할 수 있는 사람은 같은
+네임스페이스의 Secret을 마운트할 수 있으므로, 제출 권한은 관리자에게만 줍니다.
+
+workflow의 작업 컨테이너에는 기본적으로 ServiceAccount 토큰을 넣지 않습니다.
+executor 컨테이너만 `argo-workflow`의 토큰을 마운트합니다. workflow에서 이 기본값을
+덮어쓸 수 있으므로 제출하는 내용을 확인합니다.
+
+ClusterWorkflowTemplate CRD는 설치된 상태를 유지해야 합니다
+(`controller.clusterWorkflowTemplates.enabled`). 없으면 controller와 server가 준비
+상태가 되지 않습니다.
 
 ## 제한
 
