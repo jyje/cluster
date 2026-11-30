@@ -1,0 +1,3 @@
+# The upstream chart ships no values.yaml. This file only carries the
+# extraResources patch.
+extraResources: []
