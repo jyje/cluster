@@ -17,8 +17,8 @@ Tracking issues: [#466](https://github.com/jyje/cluster/issues/466),
 | Item | Value |
 | --- | --- |
 | Address | <https://workflows.app.jyje.online> |
-| Control plane namespace | `argo-workflows` (controller, server, ingress, sign-in) |
-| Data plane namespace | `workflow-01` (workflow Pods, S3 account, quota) |
+| Control plane namespace | `argo-workflows` (controller, server, ingress, OAuth client) |
+| Data plane namespace | `workflow-01` (workflow Pods, sign-in rules, S3 account, quota) |
 | Sign-in | authentik only, `AuthentikAdmin` and `ClusterAdmin` |
 | Artifacts and logs | bucket `argo-workflows` of the [S3 gateway](versitygw.md) |
 | Workflow ServiceAccount | `argo-workflow` (set by default) |
@@ -45,6 +45,10 @@ The chart creates Roles only in its own namespace. The data plane Application
 declares the Roles that the controller, the server, the administrator and the
 workflow Pods need in `workflow-01`. At every chart update, render the chart and
 compare its Roles with these.
+
+With `--managed-namespace` the server looks up the sign-in ServiceAccounts
+(`workflows.argoproj.io/rbac-rule`) and their token Secrets in `workflow-01`, so
+`argo-admin` lives in the data plane Application.
 
 ## Limits
 
