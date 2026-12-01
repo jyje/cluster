@@ -1,6 +1,6 @@
 # Homer 대시보드
 
-`https://app.jyje.online`의 시작 페이지는 Homer 대시보드입니다. homer-operator가 `Dashboard` 리소스 하나로 만들며, 카드는 모두 그 리소스에 직접 적습니다. 자동 발견은 꺼져 있습니다.
+`https://app.jyje.online`의 시작 페이지는 Homer 대시보드입니다. homer-operator가 `Dashboard` 리소스 하나로 만들며, 카드는 두 곳에서 옵니다. 자동으로 발견하는 Ingress와 HTTPRoute, 그리고 그 리소스에 직접 적은 카드입니다.
 
 ## 위치
 
@@ -31,23 +31,36 @@
 
 Helm 값은 Application 안에 있으므로, 변경을 병합한 뒤 `apps`를 먼저 동기화하고 그다음에 `homer-instance`를 동기화합니다.
 
-## 자동 발견은 꺼져 있습니다
+## 자동 발견
 
-오퍼레이터는 Ingress 어노테이션(`item.homer.rajsingh.info/*`)으로 카드를 만들 수 있습니다. 이 클러스터는 더 이상 그 방식을 쓰지 않습니다.
+오퍼레이터가 Ingress와 HTTPRoute로 카드를 만듭니다. `ingressSelector`와 `httpRouteSelector`를 비워 두면 "전부 매칭"이므로, 새 앱을 추가할 때 `homer-instance.yaml`을 고칠 필요가 없습니다.
 
-끈 이유:
+| 규칙 | 효과 |
+| :-- | :-- |
+| `domainFilters: [app.jyje.online]` | 그 도메인 아래의 호스트만 카드가 됩니다. 개발, 스테이징 호스트는 빠집니다. |
+| `serviceSelector` 없음 | Service는 발견하지 않습니다. |
+| `item.homer.rajsingh.info/hide: "true"` | 그 Ingress는 카드가 생기지 않습니다. |
 
-- 읽을 Ingress를 `ingressSelector`의 `app.kubernetes.io/name` 허용 목록으로 골랐습니다. 새 앱마다 두 곳을 고쳐야 했고, 목록에 없는 앱은 아예 나타나지 않았습니다. Airflow가 그렇게 빠졌습니다.
-- 이름 목록은 대시보드를 정확하게 유지하는 데 도움이 되지 않았고, 거의 모든 카드가 어차피 직접 관리되고 있었습니다.
+새 Ingress에는 아래 어노테이션을 붙입니다. 없으면 카드 이름은 객체 이름이 되고, 네임스페이스 이름의 그룹에 들어갑니다.
 
-끄는 방법:
+```yaml
+item.homer.rajsingh.info/name: "Airflow"
+item.homer.rajsingh.info/subtitle: "Workflow scheduler"
+item.homer.rajsingh.info/logo: "https://example.com/logo.svg"
+item.homer.rajsingh.info/tag: "airflow #workflow #dag"
+item.homer.rajsingh.info/type: "Ping"
+service.homer.rajsingh.info/name: "1. Applications"
+service.homer.rajsingh.info/icon: "fas fa-rocket"
+```
 
-- 오퍼레이터에는 발견을 끄는 스위치가 없고, 선택자를 비우면 "전부 매칭"입니다. 그래서 `ingressSelector`와 `httpRouteSelector`가 모두 라벨 `homer.jyje.online/discovery: enabled`를 매칭하게 했습니다. 그 라벨을 가진 것이 없으므로 아무것도 발견되지 않습니다.
-- Service는 `serviceSelector`가 있어야만 발견되는데, 설정하지 않았습니다.
+발견된 카드는 그룹 이름과 카드 이름이 모두 같을 때 수동 카드에 합쳐집니다. `url`과 `subtitle`은 Ingress에서 오고, 나머지는 수동 값이 우선합니다. 이름이나 그룹이 다르면 카드가 하나 더 생깁니다.
 
-앱들의 Ingress에 남아 있는 Homer 어노테이션은 무시됩니다. 해롭지 않고 카드 문구의 기록으로 남겨 두었습니다.
+현재 숨긴 대상은 `error-pages`(앱이 아님)와 `gameplane`(카드를 직접 관리하며 맞는 어노테이션이 없음)입니다.
 
-Ingress를 다시 발견시키려면 그 Ingress에 라벨 `homer.jyje.online/discovery: enabled`와 `item.homer.rajsingh.info/*`, `service.homer.rajsingh.info/name` 어노테이션을 붙입니다. 같은 그룹 이름의 발견된 카드는 수동 그룹에 합쳐집니다. 같은 카드를 수동으로도 적어 두면 두 번 보이니 하나만 둡니다.
+다음 두 경우에는 카드가 잠시 더 보일 수 있습니다.
+
+- 네임스페이스를 옮기는 중처럼, 같은 호스트의 Ingress가 서로 다른 네임스페이스에 둘 있는 경우. 옛 것을 지웁니다.
+- 인증서를 발급하는 동안 대상 도메인에 생기는 임시 챌린지 Ingress.
 
 ## 변경 후 확인
 

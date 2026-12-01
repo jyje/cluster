@@ -37,6 +37,8 @@ spec:
               annotations:
                 cert-manager.io/cluster-issuer: higress-letsencrypt-prod
                 nginx.ingress.kubernetes.io/ssl-redirect: "true"
+                # Not an app to open, so keep it off the Homer dashboard.
+                item.homer.rajsingh.info/hide: "true"
             spec:
               ingressClassName: higress
               tls:

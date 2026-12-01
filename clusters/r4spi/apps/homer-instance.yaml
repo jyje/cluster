@@ -161,19 +161,15 @@ spec:
               namespace: "{{ .Release.Namespace }}"
             spec:
               replicas: 2
-              # Every card is written by hand under homerConfig.services below.
-              # Automatic discovery is off: both selectors only match objects that
-              # carry homer.jyje.online/discovery=enabled, and nothing does. The
-              # operator has no switch to turn discovery off (an unset selector
-              # means "match everything"), so a selector that matches nothing is
-              # how it is switched off. To discover an Ingress again, give it the
-              # label and its item.homer.rajsingh.info/* annotations.
-              ingressSelector:
-                matchLabels:
-                  homer.jyje.online/discovery: enabled
-              httpRouteSelector:
-                matchLabels:
-                  homer.jyje.online/discovery: enabled
+              # Cards are discovered from every Ingress and HTTPRoute (no
+              # selector means "match everything"), limited to hosts under
+              # app.jyje.online. A discovered card merges into the hand-written
+              # card with the same name in the same group, and the hand-written
+              # fields win except url and subtitle. To keep an Ingress off the
+              # dashboard, annotate it with item.homer.rajsingh.info/hide: "true".
+              # Services are not discovered because serviceSelector is unset.
+              domainFilters:
+                - app.jyje.online
               assets:
                 configMapRef:
                   name: homer-assets
@@ -240,13 +236,13 @@ spec:
                   - name: "About"
                     icon: "fas fa-user-astronaut"
                     url: "#about"
-                # Every card is written here by hand. Automatic discovery from
-                # Ingress annotations is off (see ingressSelector above), so a new
-                # app needs a card added to its group below. Group names carry a
-                # numeric prefix because the operator renders groups sorted
+                # Hand-written cards. They set the fields that annotations lack
+                # or override, and hold links with no Ingress. Apps with Homer
+                # annotations also show up without a card here. Group names carry
+                # a numeric prefix because the operator renders groups sorted
                 # alphabetically by name, so this is the only way to force a
-                # specific display order. Infisical is intentionally hidden from the
-                # dashboard for now.
+                # specific display order. Infisical is intentionally hidden from
+                # the dashboard for now.
                 services:
                   - parameters:
                       name: "1. Applications"
