@@ -66,6 +66,30 @@ spec:
               g, Viewer, role:readonly
         controller:
           replicas: 2
+          # Syncs grow Argo CD by hundreds of MiB. Reserve that memory and keep
+          # this component off raspi-41, which also serves NFS and ran short of
+          # memory during deployments. Setting affinity replaces the chart preset,
+          # so the soft anti-affinity is repeated here.
+          resources:
+            requests:
+              memory: 1Gi
+          affinity:
+            nodeAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                nodeSelectorTerms:
+                  - matchExpressions:
+                      - key: kubernetes.io/hostname
+                        operator: NotIn
+                        values:
+                          - raspi-41
+            podAntiAffinity:
+              preferredDuringSchedulingIgnoredDuringExecution:
+                - weight: 100
+                  podAffinityTerm:
+                    labelSelector:
+                      matchLabels:
+                        app.kubernetes.io/name: argocd-application-controller
+                    topologyKey: kubernetes.io/hostname
           metrics:
             enabled: true
         dex:
@@ -104,6 +128,30 @@ spec:
           automountServiceAccountToken: true
         repoServer:
           replicas: 2
+          # Syncs grow Argo CD by hundreds of MiB. Reserve that memory and keep
+          # this component off raspi-41, which also serves NFS and ran short of
+          # memory during deployments. Setting affinity replaces the chart preset,
+          # so the soft anti-affinity is repeated here.
+          resources:
+            requests:
+              memory: 256Mi
+          affinity:
+            nodeAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                nodeSelectorTerms:
+                  - matchExpressions:
+                      - key: kubernetes.io/hostname
+                        operator: NotIn
+                        values:
+                          - raspi-41
+            podAntiAffinity:
+              preferredDuringSchedulingIgnoredDuringExecution:
+                - weight: 100
+                  podAffinityTerm:
+                    labelSelector:
+                      matchLabels:
+                        app.kubernetes.io/name: argocd-repo-server
+                    topologyKey: kubernetes.io/hostname
         extraObjects:
           - apiVersion: argoproj.io/v1alpha1
             kind: AppProject
