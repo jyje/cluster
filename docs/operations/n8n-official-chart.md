@@ -1,5 +1,7 @@
 # n8n on the official Helm chart
 
+> n8n was removed from the cluster on 2026-12-01. This page is kept as a record. See [removing an application](application-removal.md).
+
 This page is the working plan for moving the `n8n` Application from the 8gears chart (2.1.1) to the official chart (1.19.0). Tracking issue: #256.
 
 The Application in this change is **not auto-synced**. Merging the change does not start the cutover. You sync by hand after the backup.
