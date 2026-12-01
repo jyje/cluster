@@ -25,7 +25,7 @@ Edit `homerConfig.services` in `homer-instance.yaml`. A card is an item in one o
 ```
 
 - `type: "Ping"` shows a status dot. Without `endpoint` the dashboard requests `url`. Set `endpoint` (and `method: "GET"` if the check needs it) when the root page is not a good health signal, for example when it answers 404 or needs a login. The check runs in the browser, so the endpoint must allow the dashboard origin.
-- Tags follow one pattern: the app name first, then two to four words that describe it, for example `n8n #workflow #automation #cicd`.
+- Tags follow one pattern: the app name first, then two to four words that describe it, for example `litellm #llm #proxy #gateway #openai`.
 - Items sort by name inside a group. `order: "-1"` moves a card to the bottom, and it needs homer-operator 1.2.4.
 - Group names carry a number (`1. Applications`, `2. Dashboards`, `3. Management`, `4. External Links`). The operator sorts groups by name, so the number is the only way to set their order. To add a card to a group, use its exact name.
 

@@ -289,13 +289,6 @@ spec:
                           type: "Ping"
                           endpoint: "https://mungchilog.app.jyje.online/healthz"
                       - parameters:
-                          name: "n8n"
-                          logo: "https://avatars.githubusercontent.com/u/45487711"
-                          subtitle: "Workflow automation"
-                          tag: "n8n #workflow #automation #cicd"
-                          url: "https://n8n.app.jyje.online"
-                          type: "Ping"
-                      - parameters:
                           name: "Open WebUI (AI Chat)"
                           logo: "https://docs.openwebui.com/images/logo.png"
                           subtitle: "Interactive LLM with Ollama, OpenAI"
