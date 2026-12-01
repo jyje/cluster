@@ -78,6 +78,9 @@ spec:
               namespace: "{{ .Release.Namespace }}"
               annotations:
                 nginx.ingress.kubernetes.io/ssl-redirect: "true"
+                # The card is written by hand in homer-instance.yaml. Without
+                # this, discovery adds a second one.
+                item.homer.rajsingh.info/hide: "true"
                 higress.io/route-limit-rps: "20"
                 # The Homer card pings /healthz from the browser, so the
                 # dashboard origin has to be allowed. Only that origin.

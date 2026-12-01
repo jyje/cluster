@@ -134,7 +134,7 @@ spec:
               item.homer.rajsingh.info/name: "Argo Workflows"
               item.homer.rajsingh.info/subtitle: "Kubernetes workflows"
               item.homer.rajsingh.info/logo: "https://raw.githubusercontent.com/cncf/artwork/main/projects/argo/icon/color/argo-icon-color.svg"
-              item.homer.rajsingh.info/tag: "argo #workflow #pipeline"
+              item.homer.rajsingh.info/tag: "argo-workflows #argo #workflow #pipeline"
               item.homer.rajsingh.info/type: "Ping"
               service.homer.rajsingh.info/name: "1. Applications"
               service.homer.rajsingh.info/icon: "fas fa-rocket"

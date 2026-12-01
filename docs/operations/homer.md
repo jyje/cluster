@@ -1,6 +1,6 @@
 # Homer dashboard
 
-The start page at `https://app.jyje.online` is a Homer dashboard. It is made by the homer-operator from one `Dashboard` resource, and every card is written by hand in that resource. Automatic discovery is off.
+The start page at `https://app.jyje.online` is a Homer dashboard. It is made by the homer-operator from one `Dashboard` resource, and its cards come from two places: Ingresses and HTTPRoutes that are discovered automatically, and cards written by hand in that resource.
 
 ## Where it lives
 
@@ -31,23 +31,36 @@ Edit `homerConfig.services` in `homer-instance.yaml`. A card is an item in one o
 
 The Application values live in the Application, so after merging a change, sync `apps` first and then `homer-instance`.
 
-## Automatic discovery is off
+## Automatic discovery
 
-The operator can build cards from Ingress annotations (`item.homer.rajsingh.info/*`). This cluster does not use that any more.
+The operator builds cards from Ingresses and HTTPRoutes. `ingressSelector` and `httpRouteSelector` are unset, which means "match everything", so a new app needs no change in `homer-instance.yaml`.
 
-Why it was turned off:
+| Rule | Effect |
+| :-- | :-- |
+| `domainFilters: [app.jyje.online]` | Only hosts under that domain become cards. Development and staging hosts stay out. |
+| No `serviceSelector` | Services are not discovered. |
+| `item.homer.rajsingh.info/hide: "true"` | The Ingress gets no card. |
 
-- The Ingresses to read were chosen by an allow list of `app.kubernetes.io/name` values in `ingressSelector`. Each new app needed a change in two places, and an app that was not on the list never showed up. Airflow was missed this way.
-- A list of names does not help to keep the dashboard accurate, and almost every card was curated by hand anyway.
+Give a new Ingress these annotations, otherwise the card is named after the object and lands in a group named after the namespace:
 
-How it is turned off:
+```yaml
+item.homer.rajsingh.info/name: "Airflow"
+item.homer.rajsingh.info/subtitle: "Workflow scheduler"
+item.homer.rajsingh.info/logo: "https://example.com/logo.svg"
+item.homer.rajsingh.info/tag: "airflow #workflow #dag"
+item.homer.rajsingh.info/type: "Ping"
+service.homer.rajsingh.info/name: "1. Applications"
+service.homer.rajsingh.info/icon: "fas fa-rocket"
+```
 
-- The operator has no switch for discovery, and an unset selector means "match everything". So `ingressSelector` and `httpRouteSelector` both match the label `homer.jyje.online/discovery: enabled`. Nothing carries that label, so nothing is discovered.
-- Services are only discovered when `serviceSelector` is set, and it is not set.
+A discovered card merges into a hand-written card when both the group name and the card name are the same. The hand-written fields win, except `url` and `subtitle`, which come from the Ingress. A different name or group makes a second card.
 
-The Homer annotations that are still on the Ingresses of the apps are ignored. They are harmless and are kept as a record of the card text.
+Hidden today: `error-pages` (not an app) and `gameplane` (its card is hand-written and has no matching annotations).
 
-To discover an Ingress again, give it the label `homer.jyje.online/discovery: enabled` and its `item.homer.rajsingh.info/*` and `service.homer.rajsingh.info/name` annotations. A discovered card with the same group name is merged into the manual group. Do not also keep a manual card for it, or the card shows twice.
+Two cases can show an extra card for a while:
+
+- Two Ingresses with the same host in different namespaces, for example during a move between namespaces. Remove the old one.
+- A temporary certificate challenge Ingress under the filtered domain, while a certificate is issued.
 
 ## Checks after a change
 
