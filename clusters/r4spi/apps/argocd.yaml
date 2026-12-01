@@ -76,29 +76,12 @@ spec:
               g, Viewer, role:readonly
         controller:
           replicas: 2
-          # Syncs grow Argo CD by hundreds of MiB. Reserve that memory and run
-          # this component on the Raspberry Pi 5 nodes. Setting affinity replaces
-          # the chart preset, so the soft anti-affinity is repeated here.
+          # Syncs grow Argo CD by hundreds of MiB. Reserve that memory so the
+          # scheduler counts it. Placement is left to the scheduler and the
+          # chart's soft anti-affinity.
           resources:
             requests:
               memory: 1Gi
-          affinity:
-            nodeAffinity:
-              requiredDuringSchedulingIgnoredDuringExecution:
-                nodeSelectorTerms:
-                  - matchExpressions:
-                      - key: app.jyje.online/raspi.type
-                        operator: In
-                        values:
-                          - 5b
-            podAntiAffinity:
-              preferredDuringSchedulingIgnoredDuringExecution:
-                - weight: 100
-                  podAffinityTerm:
-                    labelSelector:
-                      matchLabels:
-                        app.kubernetes.io/name: argocd-application-controller
-                    topologyKey: kubernetes.io/hostname
           metrics:
             enabled: true
         dex:
@@ -137,29 +120,12 @@ spec:
           automountServiceAccountToken: true
         repoServer:
           replicas: 2
-          # Syncs grow Argo CD by hundreds of MiB. Reserve that memory and run
-          # this component on the Raspberry Pi 5 nodes. Setting affinity replaces
-          # the chart preset, so the soft anti-affinity is repeated here.
+          # Syncs grow Argo CD by hundreds of MiB. Reserve that memory so the
+          # scheduler counts it. Placement is left to the scheduler and the
+          # chart's soft anti-affinity.
           resources:
             requests:
               memory: 256Mi
-          affinity:
-            nodeAffinity:
-              requiredDuringSchedulingIgnoredDuringExecution:
-                nodeSelectorTerms:
-                  - matchExpressions:
-                      - key: app.jyje.online/raspi.type
-                        operator: In
-                        values:
-                          - 5b
-            podAntiAffinity:
-              preferredDuringSchedulingIgnoredDuringExecution:
-                - weight: 100
-                  podAffinityTerm:
-                    labelSelector:
-                      matchLabels:
-                        app.kubernetes.io/name: argocd-repo-server
-                    topologyKey: kubernetes.io/hostname
         extraObjects:
           - apiVersion: argoproj.io/v1alpha1
             kind: AppProject
