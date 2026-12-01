@@ -21,8 +21,18 @@ spec:
           params:
             server.insecure: true
           secret:
-            argocdServerAdminPassword: "$2a$10$Fxz3iaT9JpTioBr8vPRvYONv5kRrdxfX1KHck46ueCPMl.Qmr.Rhq"
-            argocdServerAdminPasswordMtime: "2025-10-07T07:31:00Z"
+            # The admin password is not set here. The argocd-secret SealedSecret
+            # (see extraObjects below) adds it to the Secret this chart creates.
+            # "patch" merges those keys and keeps the others, "managed" restores
+            # them when the Secret changes. To rotate the password, run
+            # scripts/seal_argocd_admin_password.py.
+            annotations:
+              sealedsecrets.bitnami.com/patch: "true"
+              sealedsecrets.bitnami.com/managed: "true"
+            # Keep at least one key here. Without a data field, apply removes
+            # the whole data map, including server.secretkey that Argo CD wrote.
+            extra:
+              admin.password.source: sealed-secret
           cm:
             # SSO via authentik (which itself brokers Google login). The
             # client secret lives in a separate, labeled SealedSecret
@@ -202,6 +212,22 @@ spec:
                   name: argocd-authentik-oidc
                   labels:
                     app.kubernetes.io/part-of: argocd
+                type: Opaque
+          # Local admin password, merged into argocd-secret. Deleting this
+          # SealedSecret must not delete argocd-secret, hence no owner reference.
+          - apiVersion: bitnami.com/v1alpha1
+            kind: SealedSecret
+            metadata:
+              name: argocd-secret
+            spec:
+              encryptedData:
+                admin.password: AgBZ50+7cURuQTHlzRYHovEYIAK4CI/2s6foP9RgtVwU80Xl9wg6QhM5erXeqVFZo2VYa+OEbAt/w2CkVFXQ40K25gC0xTiD1tby53WIiuJwoV6q8PvNiUbUppqZvl6KJaF7cQx1X6yArO6H+q1TwWgNAcdBpwQ/FaRQPbeXZ3OKLiV2vJt8dOdwVPOAcNWWSBZf9fFIVho78opqVG5ezOvZv1zlOLn2tP5c2jTHPhf4pBsBNFLhjcaapkVCl1glXRSoHgqA0Ia8VFlI72Hs0j6ldgoRGu/bBkzzPSqjKqGSJ4zrsq24ruyFFR/1ONoyAYDKycAv87iSFjmDpYx5He5dZ/9lcPtux6X3ed1oOtFFT48sgoPXTdsjYKZOEP8n31Kd8KdcjmftP+UYVqBONRdhNZ6gBbp4CjnOvKguJN/uSZq7nLwAy/juaPC9zYC3RBO/3gjmimjV3muc8pPXmv1+MxDPjQKhx3hnkP1wVa89KEupPVOUTFVuP/XES0pGOtJ0/j/yoCvgH0xevBWbeEzqBeM/vjbO8qX7qxnmWwoYAQX9nu2/4T3CoJ/alDgzjTJHy/Pubzqj4WLBv1SEVSudmMfVUyXzB6nexZLpy6e5mnPeIoVeFJqk6OZ4RdwkesE3MiCCvkC6gbW590qgvU28J7xFeeXdYfhmSUG2/cVwTOv5rOJPgrrUTaIHh+kGbSL+wOVS7aFHqO1KnRDuqZlX1O4sd9fRQlp6N+0h3IfTpPoWYGmatMXcZ1ic9wr32/smeTrsVNQCpEuA5qM=
+                admin.passwordMtime: AgBgArb+939WXhQBHYjBWI7bIzhkROWOVgXT22hActOmiSNvs4n/9U1Z0TrzFZ63ys75AGDogWOeFQKYSr7VLztizFjvG/xKiTDZqK1n6LkGGHynQtefNVAlozONPDgoF/34mQsYbsY8/iPHInhKOOcre99MXrgbNs5JZeONv+27dXVcFd1SgZaRA1HTPzQk3nK3zibG3laeOThLbZVQO8mYc54jU/p6AtkB+Hey3zYBZ/qufCOTIi+f2ikSF2vSvWYrWqf3Ywz6yBlJ9w1kjo7ZAnhRIFCt6q4IpmWw0QqYybFyhnbY19CTydthcHlK7RYBatZc+P/jG5Vcx/B5mRk7CsAqJxIFhY21M125ioudQjHXjU23s024/HSW4DGP7Jh/PgIdgw7vRkdzbloQB+1tBSJI+jNKq8qgsvfgdk1ylOgYZSFy7exK6VMxkbn0hgSTsPaHNpFaCkK2RsbdNl5lE2xOQrzVihuxbRtz1gSvLspKC89H80Gr/P+L5o+dIJ0lzMc4e0oX1Aq8EHeeXLqAuwbChdQk7okp5i4ioi0AlkmOmM1I44dHLhNdfGuanDarp3EUrTycmXFJTrVhPOT1pPE/eND4+QEDxVhV9+7q7tWTZf/fvXnfrb7bK7teRWNz54eAgr5zz3bK0TCPwXCwFDbt4XxKCB6nNSmy1GXZ3eVFWrjsOwW1G7O2oL8VDx1gfM//tLLnKJB8715hxsc6MU5MIw==
+              template:
+                metadata:
+                  name: argocd-secret
+                  annotations:
+                    sealedsecrets.bitnami.com/skip-set-owner-references: "true"
                 type: Opaque
   destination:
     server: https://kubernetes.default.svc
