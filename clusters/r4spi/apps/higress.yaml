@@ -11,7 +11,7 @@ spec:
   source:
     repoURL: https://github.com/jyje/cluster
     targetRevision: main
-    path: helm/higress/higress-2.2.6
+    path: helm/higress/higress-2.2.8
     helm:
       valuesObject:
         global:
