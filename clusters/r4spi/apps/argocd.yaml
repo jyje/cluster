@@ -179,14 +179,128 @@ spec:
             metadata:
               name: ai
             spec:
-              clusterResourceWhitelist:
-                - group: '*'
-                  kind: '*'
+              # Keep the project within the destinations and resource kinds
+              # used by its existing Applications.
+              clusterResourceWhitelist: []
               destinations:
-                - namespace: '*'
+                - namespace: hermes-agent-henry
+                  server: https://kubernetes.default.svc
+                - namespace: ollama-system
+                  server: https://kubernetes.default.svc
+                - namespace: versitygw
                   server: https://kubernetes.default.svc
               sourceRepos:
-                - '*'
+                - https://github.com/jyje/cluster
+              namespaceResourceWhitelist:
+                - {group: '', kind: ConfigMap}
+                - {group: '', kind: PersistentVolumeClaim}
+                - {group: '', kind: Secret}
+                - {group: '', kind: Service}
+                - {group: '', kind: ServiceAccount}
+                - {group: apps, kind: Deployment}
+                - {group: apps, kind: StatefulSet}
+                - {group: batch, kind: Job}
+                - {group: bitnami.com, kind: SealedSecret}
+                - {group: networking.k8s.io, kind: Ingress}
+                - {group: postgresql.cnpg.io, kind: Cluster}
+              roles:
+                - name: hana-observer
+                  description: Read-only access for Hana to AI Applications
+                  policies:
+                    - p, proj:ai:hana-observer, applications, get, ai/*, allow
+                # Do not issue this role's token to an unattended agent.
+                # Argo CD grants prune through sync rather than a separate policy.
+                - name: approved-operator
+                  description: Application lifecycle actions for an approved operator
+                  policies:
+                    - p, proj:ai:approved-operator, applications, get, ai/*, allow
+                    - p, proj:ai:approved-operator, applications, create, ai/*, allow
+                    - p, proj:ai:approved-operator, applications, update, ai/*, allow
+                    - p, proj:ai:approved-operator, applications, sync, ai/*, allow
+                    - p, proj:ai:approved-operator, applications, delete, ai/*, allow
+          # This role grants nothing until bound in a specific namespace.
+          - apiVersion: rbac.authorization.k8s.io/v1
+            kind: ClusterRole
+            metadata:
+              name: hermes-hana-diagnostics
+            rules:
+              - apiGroups: ['', events.k8s.io]
+                resources: [events]
+                verbs: [get, list]
+              - apiGroups: ['']
+                resources: [pods, services]
+                verbs: [get, list]
+              - apiGroups: [apps]
+                resources: [deployments, statefulsets]
+                verbs: [get, list]
+              - apiGroups: [discovery.k8s.io]
+                resources: [endpointslices]
+                verbs: [get, list]
+          - apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+              name: hermes-hana-diagnostics
+              namespace: authentik
+            roleRef:
+              apiGroup: rbac.authorization.k8s.io
+              kind: ClusterRole
+              name: hermes-hana-diagnostics
+            subjects:
+              - kind: ServiceAccount
+                name: hermes-team-hana
+                namespace: hermes-team
+          - apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+              name: hermes-hana-diagnostics
+              namespace: hermes-team
+            roleRef:
+              apiGroup: rbac.authorization.k8s.io
+              kind: ClusterRole
+              name: hermes-hana-diagnostics
+            subjects:
+              - kind: ServiceAccount
+                name: hermes-team-hana
+                namespace: hermes-team
+          - apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+              name: hermes-hana-diagnostics
+              namespace: hermes-agent-henry
+            roleRef:
+              apiGroup: rbac.authorization.k8s.io
+              kind: ClusterRole
+              name: hermes-hana-diagnostics
+            subjects:
+              - kind: ServiceAccount
+                name: hermes-team-hana
+                namespace: hermes-team
+          - apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+              name: hermes-hana-diagnostics
+              namespace: ollama-system
+            roleRef:
+              apiGroup: rbac.authorization.k8s.io
+              kind: ClusterRole
+              name: hermes-hana-diagnostics
+            subjects:
+              - kind: ServiceAccount
+                name: hermes-team-hana
+                namespace: hermes-team
+          - apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+              name: hermes-hana-diagnostics
+              namespace: versitygw
+            roleRef:
+              apiGroup: rbac.authorization.k8s.io
+              kind: ClusterRole
+              name: hermes-hana-diagnostics
+            subjects:
+              - kind: ServiceAccount
+                name: hermes-team-hana
+                namespace: hermes-team
           - apiVersion: argoproj.io/v1alpha1
             kind: AppProject
             metadata:
