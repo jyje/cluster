@@ -250,17 +250,6 @@ spec:
                       logo: "https://raw.githubusercontent.com/kubernetes/community/master/icons/png/resources/labeled/ns-128.png"
                     items:
                       - parameters:
-                          name: "Airflow"
-                          logo: "https://raw.githubusercontent.com/apache/airflow-site/main/landing-pages/site/static/images/airflow-logo.svg"
-                          subtitle: "Workflow scheduler"
-                          tag: "airflow #workflow #dag #scheduler #orchestration"
-                          url: "https://airflow.app.jyje.online"
-                          type: "Ping"
-                          # The root page answers HEAD with 405 (GET only), so ping
-                          # the health endpoint with GET instead.
-                          endpoint: "https://airflow.app.jyje.online/api/v2/monitor/health"
-                          method: "GET"
-                      - parameters:
                           name: "Hermes Agent"
                           logo: "https://hermes-agent.nousresearch.com/docs/img/logo.png"
                           subtitle: "Multi-provider LLM agent"
