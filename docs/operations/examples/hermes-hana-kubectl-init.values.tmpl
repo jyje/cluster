@@ -1,0 +1,54 @@
+{{ if eq .name "hana" }}
+# Append this fragment to the existing ApplicationSet Helm values string.
+# Keep ServiceAccount token automount disabled. No credentials are installed.
+extraVolumes:
+  - name: hana-kube-tools
+    emptyDir:
+      sizeLimit: 128Mi
+extraVolumeMounts:
+  - name: hana-kube-tools
+    mountPath: /usr/local/bin/kubectl
+    subPath: kubectl
+    readOnly: true
+extraInitContainers:
+  - name: install-kubectl
+    image: docker.io/nousresearch/hermes-agent@sha256:276d44685c65c0cb2a25f190b63c65c8906f9dc76486fb1c05ae71b5826bda08
+    imagePullPolicy: IfNotPresent
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: ["ALL"]
+      readOnlyRootFilesystem: true
+    command: ["python3", "-I", "-c"]
+    args:
+      - |
+        import hashlib
+        import os
+        import platform
+        import socket
+        from pathlib import Path
+        from urllib.request import urlopen
+
+        version = "v1.36.2"
+        expected = "c957eb8c4bea27a3bb35b269edd9082e27f027f7b76b20b5bf4afebc726c6d3e"
+        if platform.machine() not in {"aarch64", "arm64"}:
+            raise SystemExit("This installer supports Linux ARM64 only")
+        socket.setdefaulttimeout(15)
+        target = Path("/tools/kubectl")
+        partial = target.with_suffix(".partial")
+        try:
+            digest = hashlib.sha256()
+            with urlopen(f"https://dl.k8s.io/release/{version}/bin/linux/arm64/kubectl", timeout=15) as source, partial.open("wb") as out:
+                while chunk := source.read(1024 * 1024):
+                    digest.update(chunk)
+                    out.write(chunk)
+            if digest.hexdigest() != expected:
+                raise SystemExit("kubectl checksum mismatch")
+            partial.chmod(0o555)
+            os.replace(partial, target)
+        finally:
+            partial.unlink(missing_ok=True)
+    volumeMounts:
+      - name: hana-kube-tools
+        mountPath: /tools
+{{ end }}
