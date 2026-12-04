@@ -22,7 +22,7 @@ spec:
         enableOpenaiApi: true
         ollamaUrls:
           - http://ollama:11434
-        replicaCount: 2
+        replicaCount: 0
         affinity:
           podAntiAffinity:
             preferredDuringSchedulingIgnoredDuringExecution:

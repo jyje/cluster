@@ -33,6 +33,7 @@ spec:
           rbac:
             create: false
         controller:
+          replicas: 0
           # With singleNamespace this moves the watched namespace.
           extraArgs:
             - --managed-namespace
@@ -95,6 +96,7 @@ spec:
               name: argo-workflows-s3
               key: secretkey
         server:
+          replicas: 0
           extraArgs:
             - --managed-namespace
             - workflow-01
