@@ -1,167 +1,168 @@
-apiVersion: argoproj.io/v1alpha1
-kind: Application
-metadata:
-  name: argo-workflows
-spec:
-  project: ai
-  source:
-    repoURL: https://github.com/jyje/cluster
-    targetRevision: main
-    path: helm/argo/argo-workflows-2.0.19
-    helm:
-      valueFiles:
-        - values.yaml
-      valuesObject:
-        # A manual pilot and the control plane only. The controller and the server
-        # run here and manage one other namespace, workflow-01, whose permissions
-        # live in argo-workflows-workflow-01.yaml. Anyone who may submit a workflow
-        # can mount the Secrets of that namespace, so only administrators may
-        # submit. Tracking issues: #466, #475.
-        singleNamespace: true
-        createAggregateRoles: false
-        images:
-          pullPolicy: IfNotPresent
-        crds:
-          # Minified CRDs apply like any other manifest, without an install Job.
-          full: false
-        # The workflow ServiceAccount, its token and its Role belong to the data
-        # plane.
-        workflow:
-          serviceAccount:
-            create: false
-            name: argo-workflow
-          rbac:
-            create: false
-        controller:
-          replicas: 0
-          # With singleNamespace this moves the watched namespace.
-          extraArgs:
-            - --managed-namespace
-            - workflow-01
-          parallelism: 4
-          # Installs the ClusterWorkflowTemplate CRD. The controller and the
-          # server wait for it at start and do not become ready without it.
-          clusterWorkflowTemplates:
-            enabled: true
-          resources:
-            requests:
-              cpu: 50m
-              memory: 128Mi
-            limits:
-              memory: 512Mi
-          # Tight limits. They also keep the load on the cluster datastore low.
-          workflowDefaults:
-            spec:
-              serviceAccountName: argo-workflow
-              # Workflow containers get no ServiceAccount token. Only the
-              # executor containers mount one.
-              automountServiceAccountToken: false
-              executor:
-                serviceAccountName: argo-workflow
-              parallelism: 2
-              activeDeadlineSeconds: 3600
-              podGC:
-                strategy: OnPodSuccess
-              ttlStrategy:
-                secondsAfterSuccess: 86400
-                secondsAfterFailure: 604800
-        executor:
-          resources:
-            requests:
-              cpu: 10m
-              memory: 64Mi
-            limits:
-              memory: 256Mi
-        # Defaults for workflow containers that set no resources of their own.
-        mainContainer:
-          resources:
-            requests:
-              cpu: 50m
-              memory: 128Mi
-            limits:
-              memory: 512Mi
-        # Logs and artifacts go to the in cluster S3 gateway. Nothing deletes them
-        # automatically yet (see docs/operations/argo-workflows.md).
-        artifactRepository:
-          archiveLogs: true
-          s3:
-            bucket: argo-workflows
-            endpoint: versitygw.versitygw.svc:7070
-            insecure: true
-            region: us-east-1
-            accessKeySecret:
-              name: argo-workflows-s3
-              key: accesskey
-            secretKeySecret:
-              name: argo-workflows-s3
-              key: secretkey
-        server:
-          replicas: 0
-          extraArgs:
-            - --managed-namespace
-            - workflow-01
-          # Single sign-on is the only way in.
-          authModes:
-            - sso
-          clusterWorkflowTemplates:
-            enabled: false
-          resources:
-            requests:
-              cpu: 25m
-              memory: 128Mi
-            limits:
-              memory: 512Mi
-          sso:
-            enabled: true
-            issuer: https://authentik.app.jyje.online/application/o/argo-workflows/
-            redirectUrl: https://workflows.app.jyje.online/oauth2/callback
-            scopes:
-              - profile
-              - email
-            rbac:
-              enabled: true
-              # Secrets that the server reads in its own namespace.
-              secretWhitelist:
-                - argo-server-sso
-          ingress:
-            enabled: true
-            ingressClassName: higress
-            annotations:
-              cert-manager.io/cluster-issuer: higress-letsencrypt-prod
-              nginx.ingress.kubernetes.io/ssl-redirect: "true"
-              # The Homer card pings the page from the browser, so the dashboard
-              # origin must be allowed (same as the other cards).
-              nginx.ingress.kubernetes.io/enable-cors: "true"
-              nginx.ingress.kubernetes.io/cors-allow-origin: https://app.jyje.online
-              item.homer.rajsingh.info/name: "Argo Workflows"
-              item.homer.rajsingh.info/subtitle: "Kubernetes workflows"
-              item.homer.rajsingh.info/logo: "https://raw.githubusercontent.com/cncf/artwork/main/projects/argo/icon/color/argo-icon-color.svg"
-              item.homer.rajsingh.info/tag: "argo-workflows #argo #workflow #pipeline"
-              item.homer.rajsingh.info/type: "Ping"
-              service.homer.rajsingh.info/name: "1. Applications"
-              service.homer.rajsingh.info/icon: "fas fa-rocket"
-            hosts:
-              - workflows.app.jyje.online
-            tls:
-              - secretName: workflows.app.jyje.online
-                hosts:
-                  - workflows.app.jyje.online
-        extraResources:
-          # OAuth client of the authentik application.
-          - apiVersion: bitnami.com/v1alpha1
-            kind: SealedSecret
-            metadata:
-              name: argo-server-sso
-              namespace: "{{ .Release.Namespace }}"
-            spec:
-              encryptedData:
-                client-id: AgB1pG0K+D2gsWZQdWtDhaPvdPYGHuJowOA26Cpi2nhaPhSLM3U/ArteUHudMMDO79SV+LMch2RIurP+u8F9rujFMLH5PMSc9TWlwv52GvfotmJh9SC3H+1voAWliIGaML6LHRN00pqYNzquOzWfiOfapUhwS8nSaZhu+tfk5iqLBKZZ8MC79Gq8v20MhBw7Pk3KovXjHjcVKRkSZj3z1UYZoRwjS1QmrO2HJGfcLS9daZdWjPuKJiRTrBiqydH+l9OCC0/P5/Ho17631X71pRtuiX0dNo7F27VL2TY0OjYdCpJl0d3cF5iNB9AIfI4GmGmEdeGxTVp6sOm5SLzwJzW5CPRIXK9S8gCZn34mKYQ15CY0n0bOUV7FoXY+zy/oRz7dwkYDca5Ahzp6rPrLp5BPfP0gzVVQGbsfeV0SkRq7MnAIAbu+xJvnH/h7iIuRUvvesQZJYP8hb7ReKlwVM8F/T6trvWxiQGZbEZ0t6iT3oQOhYabLZtAhYVb+6J3Ksg1lMMyFUfPUXXQWd0QYL0WM8+02QIyaml19ZaGsnrrCkFzBFql1ngylvVYaNwiSgBKVHCtiCBPOfyatujKEQek+g7T1uICKnleMsBBaqiG+WkcedilYKQYzThy9YnEEIq1SHkXHgHOlCv9dxvB/spaX+Skf0PUMPjtdM9Sl23G87kDoi5iV+PYbJYgfPMjA9xNE951s9oww4ZbKYFPCQg==
-                client-secret: AgBwJzyBnXlcnL4cSU8S66AMpAWRlW4Lpu8H5UjZRar29yHeu1XX0KO3S0PqitZqHeRbAw0Pee8WSMymkYLTDN82TxcpncOTkB8EJ/r0hckMVeNxADSbGMyQgV8wgykeKMu2+xck8bZeCg4tsrz8gjkHfwM0YCWHX4ZNcM/cdZ65lZjvgR8Uy2YN8tXGS0V4NBx58eZxhCjXrA5RsQEjShSkSZdMAFNccQUYKg3mPMFPNfdFzanBIxwzkjoh6dhsqMT++kVzTOsTm7uBBGHzIiXCsje/fJ4jwXk57Os0mo7rhyIemeF0xfKXJnSuoYQTvNY+1k0UW7w+U1R5AGJ2ZU88V5gf74qe0fdxv2TfP+CosT+kuy8OQAppeM67fNFb4+t6KVSK3d/a51IqhrAErxP5vqqnCt6NfgcEhSiq1C5mQX20FtFbVMcecFQ59sVXpHh4rVlRSRfP5MD652TrnvKowgSRLVvKcYrbBFY7rlVmsqSeTUy3A/H7XlhjlUZBfttroafnr5r+yCDQWWql1YVmVUjCBSNtg8gpXFquXKCV7bf94egWEMR5vsLsf1KxXbFwRkkfuPwFe6v3Mtm2OphSthipquoeVjHdBGseoHDvmxBjXRKvsuGj6zFFErQg+80JNoSO+smMbdIeZxoM0+xMYLbpFRDd1JQVnFEnWj4RjsgrqzrJuJQNGFIm/Y/KAq+er470tv+Or+moPG0wEEO53Ridw9M0A6kNmOzAyKY5WTGuL/n/MfmEUExb6I2z1syTDuBKRi7iHjMjvBgTsQM1
-  destination:
-    server: https://kubernetes.default.svc
-    namespace: argo-workflows
-  syncPolicy:
-    automated:
-      selfHeal: true
-    syncOptions:
-      - CreateNamespace=true
+# Disabled while Airflow and Argo Workflows are out of service.
+# apiVersion: argoproj.io/v1alpha1
+# kind: Application
+# metadata:
+#   name: argo-workflows
+# spec:
+#   project: ai
+#   source:
+#     repoURL: https://github.com/jyje/cluster
+#     targetRevision: main
+#     path: helm/argo/argo-workflows-2.0.19
+#     helm:
+#       valueFiles:
+#         - values.yaml
+#       valuesObject:
+#         # A manual pilot and the control plane only. The controller and the server
+#         # run here and manage one other namespace, workflow-01, whose permissions
+#         # live in argo-workflows-workflow-01.yaml. Anyone who may submit a workflow
+#         # can mount the Secrets of that namespace, so only administrators may
+#         # submit. Tracking issues: #466, #475.
+#         singleNamespace: true
+#         createAggregateRoles: false
+#         images:
+#           pullPolicy: IfNotPresent
+#         crds:
+#           # Minified CRDs apply like any other manifest, without an install Job.
+#           full: false
+#         # The workflow ServiceAccount, its token and its Role belong to the data
+#         # plane.
+#         workflow:
+#           serviceAccount:
+#             create: false
+#             name: argo-workflow
+#           rbac:
+#             create: false
+#         controller:
+#           replicas: 0
+#           # With singleNamespace this moves the watched namespace.
+#           extraArgs:
+#             - --managed-namespace
+#             - workflow-01
+#           parallelism: 4
+#           # Installs the ClusterWorkflowTemplate CRD. The controller and the
+#           # server wait for it at start and do not become ready without it.
+#           clusterWorkflowTemplates:
+#             enabled: true
+#           resources:
+#             requests:
+#               cpu: 50m
+#               memory: 128Mi
+#             limits:
+#               memory: 512Mi
+#           # Tight limits. They also keep the load on the cluster datastore low.
+#           workflowDefaults:
+#             spec:
+#               serviceAccountName: argo-workflow
+#               # Workflow containers get no ServiceAccount token. Only the
+#               # executor containers mount one.
+#               automountServiceAccountToken: false
+#               executor:
+#                 serviceAccountName: argo-workflow
+#               parallelism: 2
+#               activeDeadlineSeconds: 3600
+#               podGC:
+#                 strategy: OnPodSuccess
+#               ttlStrategy:
+#                 secondsAfterSuccess: 86400
+#                 secondsAfterFailure: 604800
+#         executor:
+#           resources:
+#             requests:
+#               cpu: 10m
+#               memory: 64Mi
+#             limits:
+#               memory: 256Mi
+#         # Defaults for workflow containers that set no resources of their own.
+#         mainContainer:
+#           resources:
+#             requests:
+#               cpu: 50m
+#               memory: 128Mi
+#             limits:
+#               memory: 512Mi
+#         # Logs and artifacts go to the in cluster S3 gateway. Nothing deletes them
+#         # automatically yet (see docs/operations/argo-workflows.md).
+#         artifactRepository:
+#           archiveLogs: true
+#           s3:
+#             bucket: argo-workflows
+#             endpoint: versitygw.versitygw.svc:7070
+#             insecure: true
+#             region: us-east-1
+#             accessKeySecret:
+#               name: argo-workflows-s3
+#               key: accesskey
+#             secretKeySecret:
+#               name: argo-workflows-s3
+#               key: secretkey
+#         server:
+#           replicas: 0
+#           extraArgs:
+#             - --managed-namespace
+#             - workflow-01
+#           # Single sign-on is the only way in.
+#           authModes:
+#             - sso
+#           clusterWorkflowTemplates:
+#             enabled: false
+#           resources:
+#             requests:
+#               cpu: 25m
+#               memory: 128Mi
+#             limits:
+#               memory: 512Mi
+#           sso:
+#             enabled: true
+#             issuer: https://authentik.app.jyje.online/application/o/argo-workflows/
+#             redirectUrl: https://workflows.app.jyje.online/oauth2/callback
+#             scopes:
+#               - profile
+#               - email
+#             rbac:
+#               enabled: true
+#               # Secrets that the server reads in its own namespace.
+#               secretWhitelist:
+#                 - argo-server-sso
+#           ingress:
+#             enabled: true
+#             ingressClassName: higress
+#             annotations:
+#               cert-manager.io/cluster-issuer: higress-letsencrypt-prod
+#               nginx.ingress.kubernetes.io/ssl-redirect: "true"
+#               # The Homer card pings the page from the browser, so the dashboard
+#               # origin must be allowed (same as the other cards).
+#               nginx.ingress.kubernetes.io/enable-cors: "true"
+#               nginx.ingress.kubernetes.io/cors-allow-origin: https://app.jyje.online
+#               item.homer.rajsingh.info/name: "Argo Workflows"
+#               item.homer.rajsingh.info/subtitle: "Kubernetes workflows"
+#               item.homer.rajsingh.info/logo: "https://raw.githubusercontent.com/cncf/artwork/main/projects/argo/icon/color/argo-icon-color.svg"
+#               item.homer.rajsingh.info/tag: "argo-workflows #argo #workflow #pipeline"
+#               item.homer.rajsingh.info/type: "Ping"
+#               service.homer.rajsingh.info/name: "1. Applications"
+#               service.homer.rajsingh.info/icon: "fas fa-rocket"
+#             hosts:
+#               - workflows.app.jyje.online
+#             tls:
+#               - secretName: workflows.app.jyje.online
+#                 hosts:
+#                   - workflows.app.jyje.online
+#         extraResources:
+#           # OAuth client of the authentik application.
+#           - apiVersion: bitnami.com/v1alpha1
+#             kind: SealedSecret
+#             metadata:
+#               name: argo-server-sso
+#               namespace: "{{ .Release.Namespace }}"
+#             spec:
+#               encryptedData:
+#                 client-id: AgB1pG0K+D2gsWZQdWtDhaPvdPYGHuJowOA26Cpi2nhaPhSLM3U/ArteUHudMMDO79SV+LMch2RIurP+u8F9rujFMLH5PMSc9TWlwv52GvfotmJh9SC3H+1voAWliIGaML6LHRN00pqYNzquOzWfiOfapUhwS8nSaZhu+tfk5iqLBKZZ8MC79Gq8v20MhBw7Pk3KovXjHjcVKRkSZj3z1UYZoRwjS1QmrO2HJGfcLS9daZdWjPuKJiRTrBiqydH+l9OCC0/P5/Ho17631X71pRtuiX0dNo7F27VL2TY0OjYdCpJl0d3cF5iNB9AIfI4GmGmEdeGxTVp6sOm5SLzwJzW5CPRIXK9S8gCZn34mKYQ15CY0n0bOUV7FoXY+zy/oRz7dwkYDca5Ahzp6rPrLp5BPfP0gzVVQGbsfeV0SkRq7MnAIAbu+xJvnH/h7iIuRUvvesQZJYP8hb7ReKlwVM8F/T6trvWxiQGZbEZ0t6iT3oQOhYabLZtAhYVb+6J3Ksg1lMMyFUfPUXXQWd0QYL0WM8+02QIyaml19ZaGsnrrCkFzBFql1ngylvVYaNwiSgBKVHCtiCBPOfyatujKEQek+g7T1uICKnleMsBBaqiG+WkcedilYKQYzThy9YnEEIq1SHkXHgHOlCv9dxvB/spaX+Skf0PUMPjtdM9Sl23G87kDoi5iV+PYbJYgfPMjA9xNE951s9oww4ZbKYFPCQg==
+#                 client-secret: AgBwJzyBnXlcnL4cSU8S66AMpAWRlW4Lpu8H5UjZRar29yHeu1XX0KO3S0PqitZqHeRbAw0Pee8WSMymkYLTDN82TxcpncOTkB8EJ/r0hckMVeNxADSbGMyQgV8wgykeKMu2+xck8bZeCg4tsrz8gjkHfwM0YCWHX4ZNcM/cdZ65lZjvgR8Uy2YN8tXGS0V4NBx58eZxhCjXrA5RsQEjShSkSZdMAFNccQUYKg3mPMFPNfdFzanBIxwzkjoh6dhsqMT++kVzTOsTm7uBBGHzIiXCsje/fJ4jwXk57Os0mo7rhyIemeF0xfKXJnSuoYQTvNY+1k0UW7w+U1R5AGJ2ZU88V5gf74qe0fdxv2TfP+CosT+kuy8OQAppeM67fNFb4+t6KVSK3d/a51IqhrAErxP5vqqnCt6NfgcEhSiq1C5mQX20FtFbVMcecFQ59sVXpHh4rVlRSRfP5MD652TrnvKowgSRLVvKcYrbBFY7rlVmsqSeTUy3A/H7XlhjlUZBfttroafnr5r+yCDQWWql1YVmVUjCBSNtg8gpXFquXKCV7bf94egWEMR5vsLsf1KxXbFwRkkfuPwFe6v3Mtm2OphSthipquoeVjHdBGseoHDvmxBjXRKvsuGj6zFFErQg+80JNoSO+smMbdIeZxoM0+xMYLbpFRDd1JQVnFEnWj4RjsgrqzrJuJQNGFIm/Y/KAq+er470tv+Or+moPG0wEEO53Ridw9M0A6kNmOzAyKY5WTGuL/n/MfmEUExb6I2z1syTDuBKRi7iHjMjvBgTsQM1
+#   destination:
+#     server: https://kubernetes.default.svc
+#     namespace: argo-workflows
+#   syncPolicy:
+#     automated:
+#       selfHeal: true
+#     syncOptions:
+#       - CreateNamespace=true
