@@ -7,7 +7,7 @@ spec:
   source:
     repoURL: https://github.com/jyje/cluster
     targetRevision: main
-    path: helm/argo/argocd-image-updater-1.5.0
+    path: helm/argo/argocd-image-updater-1.5.1
     helm:
       valuesObject:
         # The controller and the Argo CD Application CRs live in argocd.
