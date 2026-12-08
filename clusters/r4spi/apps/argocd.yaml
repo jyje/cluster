@@ -213,6 +213,32 @@ spec:
                 - {group: networking.k8s.io, kind: Ingress}
                 - {group: rbac.authorization.k8s.io, kind: Role}
                 - {group: rbac.authorization.k8s.io, kind: RoleBinding}
+          - apiVersion: argoproj.io/v1alpha1
+            kind: AppProject
+            metadata:
+              name: airflow
+            spec:
+              description: Isolate the Airflow workload and its database.
+              sourceRepos:
+                - https://github.com/jyje/cluster
+              destinations:
+                - namespace: airflow
+                  server: https://kubernetes.default.svc
+              clusterResourceWhitelist:
+                - {group: '', kind: Namespace}
+              namespaceResourceWhitelist:
+                - {group: '', kind: ConfigMap}
+                - {group: '', kind: PersistentVolumeClaim}
+                - {group: '', kind: Secret}
+                - {group: '', kind: Service}
+                - {group: '', kind: ServiceAccount}
+                - {group: apps, kind: Deployment}
+                - {group: batch, kind: Job}
+                - {group: bitnami.com, kind: SealedSecret}
+                - {group: networking.k8s.io, kind: Ingress}
+                - {group: postgresql.cnpg.io, kind: Cluster}
+                - {group: rbac.authorization.k8s.io, kind: Role}
+                - {group: rbac.authorization.k8s.io, kind: RoleBinding}
           # This role grants nothing until bound in a specific namespace.
           - apiVersion: rbac.authorization.k8s.io/v1
             kind: ClusterRole
