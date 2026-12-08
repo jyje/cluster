@@ -1,260 +1,259 @@
-# Disabled while Airflow and Argo Workflows are out of service.
-# apiVersion: argoproj.io/v1alpha1
-# kind: Application
-# metadata:
-#   name: argo-workflows-workflow-01
-# spec:
-#   project: ai
-#   source:
-#     repoURL: https://github.com/jyje/cluster
-#     targetRevision: main
-#     path: helm/jyje/manifest-group-0.1.0
-#     helm:
-#       valuesObject:
-#         # Data plane of Argo Workflows: workflow Pods run in this namespace. The
-#         # controller and the server run in argo-workflows (argo-workflows.yaml).
-#         # The chart creates Roles only in its own namespace, so the Roles below
-#         # follow the chart by hand. Compare them with the rendered chart at every
-#         # chart update. Tracking issue: #475.
-#         manifests:
-#           # Account that workflow Pods run as. Its token is mounted into the init
-#           # and wait containers only (see workflowDefaults).
-#           - apiVersion: v1
-#             kind: ServiceAccount
-#             metadata:
-#               name: argo-workflow
-#               namespace: "{{ .Release.Namespace }}"
-#           - apiVersion: v1
-#             kind: Secret
-#             type: kubernetes.io/service-account-token
-#             metadata:
-#               name: argo-workflow.service-account-token
-#               namespace: "{{ .Release.Namespace }}"
-#               annotations:
-#                 kubernetes.io/service-account.name: argo-workflow
-#           - apiVersion: rbac.authorization.k8s.io/v1
-#             kind: Role
-#             metadata:
-#               name: argo-workflow
-#               namespace: "{{ .Release.Namespace }}"
-#             rules:
-#               - apiGroups: ["argoproj.io"]
-#                 resources: [workflowtaskresults]
-#                 verbs: [create, patch]
-#           - apiVersion: rbac.authorization.k8s.io/v1
-#             kind: RoleBinding
-#             metadata:
-#               name: argo-workflow
-#               namespace: "{{ .Release.Namespace }}"
-#             roleRef:
-#               apiGroup: rbac.authorization.k8s.io
-#               kind: Role
-#               name: argo-workflow
-#             subjects:
-#               - kind: ServiceAccount
-#                 name: argo-workflow
-#                 namespace: "{{ .Release.Namespace }}"
-#           # Controller of the control plane.
-#           - apiVersion: rbac.authorization.k8s.io/v1
-#             kind: Role
-#             metadata:
-#               name: argo-workflows-controller
-#               namespace: "{{ .Release.Namespace }}"
-#             rules:
-#               - apiGroups: [""]
-#                 resources: [pods]
-#                 verbs: [create, get, list, watch, update, patch, delete]
-#               - apiGroups: [""]
-#                 resources: [pods/exec]
-#                 verbs: [create]
-#               - apiGroups: [""]
-#                 resources: [configmaps, namespaces]
-#                 verbs: [get, watch, list]
-#               - apiGroups: [""]
-#                 resources: [persistentvolumeclaims, persistentvolumeclaims/finalizers]
-#                 verbs: [create, update, delete, get]
-#               - apiGroups: ["argoproj.io"]
-#                 resources:
-#                   - workflows
-#                   - workflows/finalizers
-#                   - workflowtasksets
-#                   - workflowtasksets/finalizers
-#                   - workflowtasksets/status
-#                   - workflowartifactgctasks
-#                 verbs: [get, list, watch, update, patch, delete, create]
-#               - apiGroups: ["argoproj.io"]
-#                 resources: [workflowtemplates, workflowtemplates/finalizers]
-#                 verbs: [get, list, watch]
-#               - apiGroups: ["argoproj.io"]
-#                 resources: [workflowtaskresults, workflowtaskresults/finalizers]
-#                 verbs: [list, watch, deletecollection]
-#               - apiGroups: ["argoproj.io"]
-#                 resources: [cronworkflows, cronworkflows/finalizers]
-#                 verbs: [get, list, watch, update, patch, delete]
-#               - apiGroups: [""]
-#                 resources: [events]
-#                 verbs: [create, patch]
-#               - apiGroups: [""]
-#                 resources: [serviceaccounts]
-#                 verbs: [get, list]
-#               - apiGroups: ["policy"]
-#                 resources: [poddisruptionbudgets]
-#                 verbs: [create, get, delete]
-#               - apiGroups: [""]
-#                 resources: [secrets]
-#                 resourceNames: [argo-workflows-agent-ca-certificates]
-#                 verbs: [get]
-#           - apiVersion: rbac.authorization.k8s.io/v1
-#             kind: RoleBinding
-#             metadata:
-#               name: argo-workflows-controller
-#               namespace: "{{ .Release.Namespace }}"
-#             roleRef:
-#               apiGroup: rbac.authorization.k8s.io
-#               kind: Role
-#               name: argo-workflows-controller
-#             subjects:
-#               - kind: ServiceAccount
-#                 name: argo-workflows-workflow-controller
-#                 namespace: argo-workflows
-#           # Server of the control plane.
-#           - apiVersion: rbac.authorization.k8s.io/v1
-#             kind: Role
-#             metadata:
-#               name: argo-workflows-server
-#               namespace: "{{ .Release.Namespace }}"
-#             rules:
-#               - apiGroups: [""]
-#                 resources: [configmaps]
-#                 verbs: [get, watch, list]
-#               - apiGroups: [""]
-#                 resources: [events]
-#                 verbs: [get, watch, list, create, patch]
-#               - apiGroups: [""]
-#                 resources: [pods]
-#                 verbs: [get, list, watch, delete]
-#               - apiGroups: [""]
-#                 resources: [pods/log]
-#                 verbs: [get, list]
-#               # With --managed-namespace the server looks up the sign-in rules
-#               # and their token Secrets here, not in its own namespace.
-#               - apiGroups: [""]
-#                 resources: [serviceaccounts]
-#                 verbs: [get, list, watch]
-#               - apiGroups: [""]
-#                 resources: [secrets]
-#                 resourceNames:
-#                   - argo-admin.service-account-token
-#                   - argo-workflows-s3
-#                 verbs: [get]
-#               - apiGroups: ["argoproj.io"]
-#                 resources:
-#                   - eventsources
-#                   - sensors
-#                   - workflows
-#                   - workfloweventbindings
-#                   - workflowtemplates
-#                   - cronworkflows
-#                 verbs: [create, get, list, watch, update, patch, delete]
-#           - apiVersion: rbac.authorization.k8s.io/v1
-#             kind: RoleBinding
-#             metadata:
-#               name: argo-workflows-server
-#               namespace: "{{ .Release.Namespace }}"
-#             roleRef:
-#               apiGroup: rbac.authorization.k8s.io
-#               kind: Role
-#               name: argo-workflows-server
-#             subjects:
-#               - kind: ServiceAccount
-#                 name: argo-workflows-server
-#                 namespace: argo-workflows
-#           # Rights of a signed in administrator. There is no default rule, so a
-#           # user outside these groups gets nothing.
-#           - apiVersion: v1
-#             kind: ServiceAccount
-#             metadata:
-#               name: argo-admin
-#               namespace: "{{ .Release.Namespace }}"
-#               annotations:
-#                 workflows.argoproj.io/rbac-rule: "'AuthentikAdmin' in groups || 'ClusterAdmin' in groups"
-#                 workflows.argoproj.io/rbac-rule-precedence: "1"
-#           - apiVersion: v1
-#             kind: Secret
-#             type: kubernetes.io/service-account-token
-#             metadata:
-#               name: argo-admin.service-account-token
-#               namespace: "{{ .Release.Namespace }}"
-#               annotations:
-#                 kubernetes.io/service-account.name: argo-admin
-#           - apiVersion: rbac.authorization.k8s.io/v1
-#             kind: Role
-#             metadata:
-#               name: argo-admin
-#               namespace: "{{ .Release.Namespace }}"
-#             rules:
-#               - apiGroups: ["argoproj.io"]
-#                 resources:
-#                   - workflows
-#                   - workflowtemplates
-#                   - cronworkflows
-#                   - workfloweventbindings
-#                 verbs: [get, list, watch, create, update, patch, delete]
-#               - apiGroups: ["argoproj.io"]
-#                 resources:
-#                   - workflowtaskresults
-#                   - workflowtasksets
-#                   - workflowartifactgctasks
-#                 verbs: [get, list, watch]
-#               - apiGroups: [""]
-#                 resources: [pods]
-#                 verbs: [get, list, watch, delete]
-#               - apiGroups: [""]
-#                 resources: [pods/log, events, configmaps]
-#                 verbs: [get, list, watch]
-#               # The server reads stored artifacts with the rights of the user.
-#               - apiGroups: [""]
-#                 resources: [secrets]
-#                 resourceNames: [argo-workflows-s3]
-#                 verbs: [get]
-#           - apiVersion: rbac.authorization.k8s.io/v1
-#             kind: RoleBinding
-#             metadata:
-#               name: argo-admin
-#               namespace: "{{ .Release.Namespace }}"
-#             roleRef:
-#               apiGroup: rbac.authorization.k8s.io
-#               kind: Role
-#               name: argo-admin
-#             subjects:
-#               - kind: ServiceAccount
-#                 name: argo-admin
-#                 namespace: "{{ .Release.Namespace }}"
-#           # Account of the S3 gateway. The same secret key is sealed again in the
-#           # versitygw Application.
-#           - apiVersion: bitnami.com/v1alpha1
-#             kind: SealedSecret
-#             metadata:
-#               name: argo-workflows-s3
-#               namespace: "{{ .Release.Namespace }}"
-#             spec:
-#               encryptedData:
-#                 accesskey: AgAg023UA6cNxqS1Yu3gGCPfYc+w+zl+VtVtIqd6kpumivKGm6PXoIpaxnAjAA0EbDjibBw/Rt8cO2wF+TlQ1H6zUXEye0EKRRqr6DDz2aHMG2jlshcrq6mQMNRiIBdTWJLWtuRwRUnUDfJIwnGFSpPfFdsT8PHvRl7z4VbzLEumSzdoAt4Nr425whSM43l1x4i82lHxgcHqqJhXDc4VVebDxrv3b0Ghi07/54d+QlK7DLMLItWnspyWk8ilPmkrUBO7cW0OPAEWJS4A4cCUquFHkG9rwfBUHuR7TX8iQyvDehsw6kY8sK0uAeem4beDH61TwAOrpyfydTuel9mdQoT1kXHT75ORA6Kl3VO6bSZsHqcCtKVqk9ZSI2Q9zZn3KVdIj1zBD+Ouly/XAVAGrB7px33crA2APbeZNrFzjRXbudeGrK/UpLWZxg9Z1rAir3ZSR3hOqhANJ0220ISwoJtZkUjmHrjvC+okLuV3XoPsn28axIDeGfZSwQcuvSyaIur9ekgpaHaHWwRkfDfkTaFwWf2pl3OhBrlXaryJ5KRvJp6cMljNL8Dy1vs+7fPbFXhSUXPUle3uWdzFSc4dVY4OniiBX13QgGALnMRDV+PHgnqsEn0sVv6HYZaB7qihvhOTmmdNekZfMXfFUKyVGVzu8yCzELl0pPMvsR4rQ0Fr/l/Inb43pEbHDJvDtygw4S+2Ld5VSHSZ4tPjvpGTNQ==
-#                 secretkey: AgCVZYv5pl/9nZWruJzdJDyCHBFROH1vA1itQRuMhGCB1beQUfPMIIXPfgaFnE/tAq5D6G63zRMsXF//6BJ4JxAEZlZxTr5psKifubcoKaW/eqXvHTcvssR1PBnkk1/YvMhvYl5ftXVpa0obMmF8qKFSVtoWPuAVrcPvuoo+5TM8cKrIfRQpS9wxlO7A4IkEz4bonxeE1Enq+05SCSpAP23UmYomLMfwX7/0gpTmgQsmQTgI9zeNZf1ZbwUtmVVX1qUkfZNXM7P1PG4DPZl5oxaTcR2GFVQNO/ESre2WHgB64V8jdFpAgLw/WY9Rcrk5bkM51218VtGarL3rHIUb+tEsQrIfmD22F0rdsSPiyeKeR612+5AxWTPt0o0CJ8qW+iisf4DL/nsXf8nBIEeFVHrMmy3MJrkz8fdIqDG6BcqEY7jlBdp3ZnC+dxCCsQ27xv3VfRgeQmxAVjnzrRk6970iJ7yHnQWbtpxwV+gwFXADfgpioX4SeFElos13T5R6OC6PMDytDlbPGHDTnA1Et64pOJQFESQ4TJiSVm5takOVosSzFz0EB+8CFpvqWtGX3bw0L5ncP6hF3Th8QgMFirUrU75Rwy2T2zyy9pHp7brHEOgtwFtXPeWDzioEyQUWFOTSu38gL/j2KuZdFFnAIO4KsULOYCRLS9Nwupebvda2CiKhnUtJvEf+vIcDHopGlbfsxNe6bhOQ/DwOwkzBSjZ8BDOwWzQsujkitAkhzFesfrNUQGFTZvLB
-#           # Upper bound of running workflow Pods.
-#           - apiVersion: v1
-#             kind: ResourceQuota
-#             metadata:
-#               name: workflows-pods
-#               namespace: "{{ .Release.Namespace }}"
-#             spec:
-#               hard:
-#                 pods: "10"
-#   destination:
-#     server: https://kubernetes.default.svc
-#     namespace: workflow-01
-#   syncPolicy:
-#     automated:
-#       selfHeal: true
-#     syncOptions:
-#       - CreateNamespace=true
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argo-workflows-workflow-01
+spec:
+  project: argo-workflows
+  source:
+    repoURL: https://github.com/jyje/cluster
+    targetRevision: main
+    path: helm/jyje/manifest-group-0.1.0
+    helm:
+      valuesObject:
+        # Data plane of Argo Workflows: workflow Pods run in this namespace. The
+        # controller and the server run in argo-workflows (argo-workflows.yaml).
+        # The chart creates Roles only in its own namespace, so the Roles below
+        # follow the chart by hand. Compare them with the rendered chart at every
+        # chart update. Tracking issue: #475.
+        manifests:
+          # Account that workflow Pods run as. Its token is mounted into the init
+          # and wait containers only (see workflowDefaults).
+          - apiVersion: v1
+            kind: ServiceAccount
+            metadata:
+              name: argo-workflow
+              namespace: "{{ .Release.Namespace }}"
+          - apiVersion: v1
+            kind: Secret
+            type: kubernetes.io/service-account-token
+            metadata:
+              name: argo-workflow.service-account-token
+              namespace: "{{ .Release.Namespace }}"
+              annotations:
+                kubernetes.io/service-account.name: argo-workflow
+          - apiVersion: rbac.authorization.k8s.io/v1
+            kind: Role
+            metadata:
+              name: argo-workflow
+              namespace: "{{ .Release.Namespace }}"
+            rules:
+              - apiGroups: ["argoproj.io"]
+                resources: [workflowtaskresults]
+                verbs: [create, patch]
+          - apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+              name: argo-workflow
+              namespace: "{{ .Release.Namespace }}"
+            roleRef:
+              apiGroup: rbac.authorization.k8s.io
+              kind: Role
+              name: argo-workflow
+            subjects:
+              - kind: ServiceAccount
+                name: argo-workflow
+                namespace: "{{ .Release.Namespace }}"
+          # Controller of the control plane.
+          - apiVersion: rbac.authorization.k8s.io/v1
+            kind: Role
+            metadata:
+              name: argo-workflows-controller
+              namespace: "{{ .Release.Namespace }}"
+            rules:
+              - apiGroups: [""]
+                resources: [pods]
+                verbs: [create, get, list, watch, update, patch, delete]
+              - apiGroups: [""]
+                resources: [pods/exec]
+                verbs: [create]
+              - apiGroups: [""]
+                resources: [configmaps, namespaces]
+                verbs: [get, watch, list]
+              - apiGroups: [""]
+                resources: [persistentvolumeclaims, persistentvolumeclaims/finalizers]
+                verbs: [create, update, delete, get]
+              - apiGroups: ["argoproj.io"]
+                resources:
+                  - workflows
+                  - workflows/finalizers
+                  - workflowtasksets
+                  - workflowtasksets/finalizers
+                  - workflowtasksets/status
+                  - workflowartifactgctasks
+                verbs: [get, list, watch, update, patch, delete, create]
+              - apiGroups: ["argoproj.io"]
+                resources: [workflowtemplates, workflowtemplates/finalizers]
+                verbs: [get, list, watch]
+              - apiGroups: ["argoproj.io"]
+                resources: [workflowtaskresults, workflowtaskresults/finalizers]
+                verbs: [list, watch, deletecollection]
+              - apiGroups: ["argoproj.io"]
+                resources: [cronworkflows, cronworkflows/finalizers]
+                verbs: [get, list, watch, update, patch, delete]
+              - apiGroups: [""]
+                resources: [events]
+                verbs: [create, patch]
+              - apiGroups: [""]
+                resources: [serviceaccounts]
+                verbs: [get, list]
+              - apiGroups: ["policy"]
+                resources: [poddisruptionbudgets]
+                verbs: [create, get, delete]
+              - apiGroups: [""]
+                resources: [secrets]
+                resourceNames: [argo-workflows-agent-ca-certificates]
+                verbs: [get]
+          - apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+              name: argo-workflows-controller
+              namespace: "{{ .Release.Namespace }}"
+            roleRef:
+              apiGroup: rbac.authorization.k8s.io
+              kind: Role
+              name: argo-workflows-controller
+            subjects:
+              - kind: ServiceAccount
+                name: argo-workflows-workflow-controller
+                namespace: argo-workflows
+          # Server of the control plane.
+          - apiVersion: rbac.authorization.k8s.io/v1
+            kind: Role
+            metadata:
+              name: argo-workflows-server
+              namespace: "{{ .Release.Namespace }}"
+            rules:
+              - apiGroups: [""]
+                resources: [configmaps]
+                verbs: [get, watch, list]
+              - apiGroups: [""]
+                resources: [events]
+                verbs: [get, watch, list, create, patch]
+              - apiGroups: [""]
+                resources: [pods]
+                verbs: [get, list, watch, delete]
+              - apiGroups: [""]
+                resources: [pods/log]
+                verbs: [get, list]
+              # With --managed-namespace the server looks up the sign-in rules
+              # and their token Secrets here, not in its own namespace.
+              - apiGroups: [""]
+                resources: [serviceaccounts]
+                verbs: [get, list, watch]
+              - apiGroups: [""]
+                resources: [secrets]
+                resourceNames:
+                  - argo-admin.service-account-token
+                  - argo-workflows-s3
+                verbs: [get]
+              - apiGroups: ["argoproj.io"]
+                resources:
+                  - eventsources
+                  - sensors
+                  - workflows
+                  - workfloweventbindings
+                  - workflowtemplates
+                  - cronworkflows
+                verbs: [create, get, list, watch, update, patch, delete]
+          - apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+              name: argo-workflows-server
+              namespace: "{{ .Release.Namespace }}"
+            roleRef:
+              apiGroup: rbac.authorization.k8s.io
+              kind: Role
+              name: argo-workflows-server
+            subjects:
+              - kind: ServiceAccount
+                name: argo-workflows-server
+                namespace: argo-workflows
+          # Rights of a signed in administrator. There is no default rule, so a
+          # user outside these groups gets nothing.
+          - apiVersion: v1
+            kind: ServiceAccount
+            metadata:
+              name: argo-admin
+              namespace: "{{ .Release.Namespace }}"
+              annotations:
+                workflows.argoproj.io/rbac-rule: "'AuthentikAdmin' in groups || 'ClusterAdmin' in groups"
+                workflows.argoproj.io/rbac-rule-precedence: "1"
+          - apiVersion: v1
+            kind: Secret
+            type: kubernetes.io/service-account-token
+            metadata:
+              name: argo-admin.service-account-token
+              namespace: "{{ .Release.Namespace }}"
+              annotations:
+                kubernetes.io/service-account.name: argo-admin
+          - apiVersion: rbac.authorization.k8s.io/v1
+            kind: Role
+            metadata:
+              name: argo-admin
+              namespace: "{{ .Release.Namespace }}"
+            rules:
+              - apiGroups: ["argoproj.io"]
+                resources:
+                  - workflows
+                  - workflowtemplates
+                  - cronworkflows
+                  - workfloweventbindings
+                verbs: [get, list, watch, create, update, patch, delete]
+              - apiGroups: ["argoproj.io"]
+                resources:
+                  - workflowtaskresults
+                  - workflowtasksets
+                  - workflowartifactgctasks
+                verbs: [get, list, watch]
+              - apiGroups: [""]
+                resources: [pods]
+                verbs: [get, list, watch, delete]
+              - apiGroups: [""]
+                resources: [pods/log, events, configmaps]
+                verbs: [get, list, watch]
+              # The server reads stored artifacts with the rights of the user.
+              - apiGroups: [""]
+                resources: [secrets]
+                resourceNames: [argo-workflows-s3]
+                verbs: [get]
+          - apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+              name: argo-admin
+              namespace: "{{ .Release.Namespace }}"
+            roleRef:
+              apiGroup: rbac.authorization.k8s.io
+              kind: Role
+              name: argo-admin
+            subjects:
+              - kind: ServiceAccount
+                name: argo-admin
+                namespace: "{{ .Release.Namespace }}"
+          # Account of the S3 gateway. The same secret key is sealed again in the
+          # versitygw Application.
+          - apiVersion: bitnami.com/v1alpha1
+            kind: SealedSecret
+            metadata:
+              name: argo-workflows-s3
+              namespace: "{{ .Release.Namespace }}"
+            spec:
+              encryptedData:
+                accesskey: AgAg023UA6cNxqS1Yu3gGCPfYc+w+zl+VtVtIqd6kpumivKGm6PXoIpaxnAjAA0EbDjibBw/Rt8cO2wF+TlQ1H6zUXEye0EKRRqr6DDz2aHMG2jlshcrq6mQMNRiIBdTWJLWtuRwRUnUDfJIwnGFSpPfFdsT8PHvRl7z4VbzLEumSzdoAt4Nr425whSM43l1x4i82lHxgcHqqJhXDc4VVebDxrv3b0Ghi07/54d+QlK7DLMLItWnspyWk8ilPmkrUBO7cW0OPAEWJS4A4cCUquFHkG9rwfBUHuR7TX8iQyvDehsw6kY8sK0uAeem4beDH61TwAOrpyfydTuel9mdQoT1kXHT75ORA6Kl3VO6bSZsHqcCtKVqk9ZSI2Q9zZn3KVdIj1zBD+Ouly/XAVAGrB7px33crA2APbeZNrFzjRXbudeGrK/UpLWZxg9Z1rAir3ZSR3hOqhANJ0220ISwoJtZkUjmHrjvC+okLuV3XoPsn28axIDeGfZSwQcuvSyaIur9ekgpaHaHWwRkfDfkTaFwWf2pl3OhBrlXaryJ5KRvJp6cMljNL8Dy1vs+7fPbFXhSUXPUle3uWdzFSc4dVY4OniiBX13QgGALnMRDV+PHgnqsEn0sVv6HYZaB7qihvhOTmmdNekZfMXfFUKyVGVzu8yCzELl0pPMvsR4rQ0Fr/l/Inb43pEbHDJvDtygw4S+2Ld5VSHSZ4tPjvpGTNQ==
+                secretkey: AgCVZYv5pl/9nZWruJzdJDyCHBFROH1vA1itQRuMhGCB1beQUfPMIIXPfgaFnE/tAq5D6G63zRMsXF//6BJ4JxAEZlZxTr5psKifubcoKaW/eqXvHTcvssR1PBnkk1/YvMhvYl5ftXVpa0obMmF8qKFSVtoWPuAVrcPvuoo+5TM8cKrIfRQpS9wxlO7A4IkEz4bonxeE1Enq+05SCSpAP23UmYomLMfwX7/0gpTmgQsmQTgI9zeNZf1ZbwUtmVVX1qUkfZNXM7P1PG4DPZl5oxaTcR2GFVQNO/ESre2WHgB64V8jdFpAgLw/WY9Rcrk5bkM51218VtGarL3rHIUb+tEsQrIfmD22F0rdsSPiyeKeR612+5AxWTPt0o0CJ8qW+iisf4DL/nsXf8nBIEeFVHrMmy3MJrkz8fdIqDG6BcqEY7jlBdp3ZnC+dxCCsQ27xv3VfRgeQmxAVjnzrRk6970iJ7yHnQWbtpxwV+gwFXADfgpioX4SeFElos13T5R6OC6PMDytDlbPGHDTnA1Et64pOJQFESQ4TJiSVm5takOVosSzFz0EB+8CFpvqWtGX3bw0L5ncP6hF3Th8QgMFirUrU75Rwy2T2zyy9pHp7brHEOgtwFtXPeWDzioEyQUWFOTSu38gL/j2KuZdFFnAIO4KsULOYCRLS9Nwupebvda2CiKhnUtJvEf+vIcDHopGlbfsxNe6bhOQ/DwOwkzBSjZ8BDOwWzQsujkitAkhzFesfrNUQGFTZvLB
+          # Upper bound of running workflow Pods.
+          - apiVersion: v1
+            kind: ResourceQuota
+            metadata:
+              name: workflows-pods
+              namespace: "{{ .Release.Namespace }}"
+            spec:
+              hard:
+                pods: "10"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: workflow-01
+  syncPolicy:
+    automated:
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
