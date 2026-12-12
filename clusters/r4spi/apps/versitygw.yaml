@@ -7,7 +7,7 @@ spec:
   source:
     repoURL: https://github.com/jyje/cluster
     targetRevision: main
-    path: helm/versity/versitygw-0.4.13
+    path: helm/versity/versitygw-0.4.14
     helm:
       valueFiles:
         - values.yaml
