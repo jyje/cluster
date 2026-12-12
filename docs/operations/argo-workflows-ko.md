@@ -83,6 +83,22 @@ spec:
             path: /tmp/hello.txt
 ```
 
+## 일시 중지와 재개
+
+일시 중지하려면 [`argo-workflows.yaml`](../../clusters/r4spi/apps/argo-workflows.yaml)의
+`controller` 아래에 `replicas: 0`을 넣고 병합합니다. controller만 멈춥니다. server,
+저장된 로그와 artifact, data plane은 그대로입니다. controller가 멈춘 동안 실행 중인
+workflow는 진행되지 않고, 그사이 기한이 지나면 실패합니다.
+
+재개하려면 그 줄을 지우고 병합합니다. `apps` Application이 새 리비전을 반영한 것을
+확인한 뒤 `argo-workflows`를 sync합니다. 그다음
+[smoke test](examples/argo-workflows-smoke-test.yaml)를 실행해 두 단계가 모두
+성공하는지 봅니다.
+
+중지하려고 Application 파일 전체를 주석 처리하지 않습니다. diff가 파일 전체가 되고
+복구할 때도 마찬가지라 실제로 바뀐 내용이 가려집니다. Application을 완전히 제거하려면
+[application-removal-ko.md](application-removal-ko.md)를 따릅니다.
+
 ## 저장된 객체는 자동 삭제되지 않음
 
 workflow를 직접 지우거나 보관 기간이 지나 지워져도 bucket의 로그와 artifact는 남습니다.
@@ -116,3 +132,5 @@ kubectl -n workflow-01 get pods,workflows,resourcequota
 ```
 
 변경 후에는 로그인하고 샘플을 실행한 뒤 로그와 artifact를 열어 봅니다.
+[smoke test](examples/argo-workflows-smoke-test.yaml)는 한 단계가 저장한 artifact를
+다음 단계가 읽을 수 있는지도 확인합니다.
