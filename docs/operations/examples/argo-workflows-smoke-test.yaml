@@ -1,0 +1,52 @@
+# Two step check for Argo Workflows. The first step saves an output artifact,
+# the second step downloads it. Both go through the artifact bucket, so a pass
+# shows that the controller, the workflow Pods and the S3 gateway work together.
+#
+#   kubectl -n workflow-01 create -f docs/operations/examples/argo-workflows-smoke-test.yaml
+#
+# Only administrators may submit workflows. The workflow removes itself after
+# one hour.
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata:
+  generateName: smoke-test-
+  labels:
+    purpose: smoke-test
+spec:
+  entrypoint: main
+  ttlStrategy:
+    secondsAfterCompletion: 3600
+  templates:
+    - name: main
+      steps:
+        - - name: hello
+            template: hello
+        - - name: read
+            template: read
+            arguments:
+              artifacts:
+                - name: msg
+                  from: "{{steps.hello.outputs.artifacts.msg}}"
+    - name: hello
+      container:
+        image: docker.io/library/alpine:3.21
+        command: [sh, -c]
+        args: ["echo hello from $(uname -m) node $NODE; echo hello > /tmp/msg.txt"]
+        env:
+          - name: NODE
+            valueFrom:
+              fieldRef:
+                fieldPath: spec.nodeName
+      outputs:
+        artifacts:
+          - name: msg
+            path: /tmp/msg.txt
+    - name: read
+      inputs:
+        artifacts:
+          - name: msg
+            path: /tmp/in.txt
+      container:
+        image: docker.io/library/alpine:3.21
+        command: [sh, -c]
+        args: ["echo artifact says: $(cat /tmp/in.txt)"]

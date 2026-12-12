@@ -88,6 +88,23 @@ spec:
             path: /tmp/hello.txt
 ```
 
+## Pause and resume
+
+To pause, set `replicas: 0` under `controller` in
+[`argo-workflows.yaml`](../../clusters/r4spi/apps/argo-workflows.yaml) and merge.
+Only the controller stops. The server, the stored logs and artifacts, and the
+data plane stay as they are. Running workflows do not advance while the
+controller is down, and a workflow that passes its deadline in that time fails.
+
+To resume, remove that line and merge. Wait until the `apps` Application shows
+the new revision, then let `argo-workflows` sync. Then run the
+[smoke test](examples/argo-workflows-smoke-test.yaml) and check that both steps
+succeed.
+
+Do not comment out a whole Application file to pause. The diff then covers the
+entire file, and the restore does too, which hides what really changed. To remove
+an Application for good, follow [application-removal.md](application-removal.md).
+
 ## Stored objects are not cleaned up
 
 Deleting a workflow, by hand or by its lifetime, does not delete its logs and
@@ -123,3 +140,5 @@ kubectl -n workflow-01 get pods,workflows,resourcequota
 ```
 
 After a change, sign in, run the sample and open its log and artifact.
+The [smoke test](examples/argo-workflows-smoke-test.yaml) also checks that an
+artifact saved by one step can be read by the next.
