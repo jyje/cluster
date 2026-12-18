@@ -17,6 +17,34 @@ The live instance is `hermes-agent-henry`
 and its blueprint is `authentik-hermes-dashboard` in
 [`authentik.yaml`](../../clusters/r4spi/apps/authentik.yaml).
 
+## Henry serves the gateway Webapp
+
+Upstream deprecated this dashboard. Henry now runs the gateway's **Webapp**
+on port 9120 at the same host, and the dashboard (9119) is off. The Webapp
+uses the same authentik provider, and its callback is the same
+`https://hermes-henry.app.jyje.online/auth/callback`, so the blueprint does
+not change. The rest of this page still applies to the sign-in and the
+`trustedProxies` reasoning; read "dashboard" as "Webapp" for Henry.
+
+Henry's persisted `config.yaml` is not overwritten. The `reconcile-config`
+init container writes the keys the Application owns into it on every start:
+`providers.litellm-inkling`, `webapp`, and `dashboard.trusted_proxies`.
+
+### Connect Hermes Mobile
+
+The Hermes Mobile app (iOS and Android, by Nous Research) talks to the
+Webapp, not to the dashboard.
+
+1. In the app, choose **Connect to a Self-Hosted Server**, then **Direct**.
+2. Enter `https://hermes-henry.app.jyje.online` with no port.
+3. Choose the **Browser** method and sign in with authentik.
+4. For push notifications, open **Settings → Notifications** in the app and
+   pair the server. This needs the `hermes-mobile-app-connector` plugin,
+   which Hermes installs on first start; check it with
+   `kubectl -n hermes-agent-henry exec deploy/hermes-agent-henry -- hermes plugins list`.
+
+Chart guide: [Connect Hermes Mobile](https://jyje.github.io/hermes-agent-helm/advanced/integrations/mobile/).
+
 ## Treat sign-in as shell access
 
 The dashboard shows API keys, and a signed-in user can create shell hooks and

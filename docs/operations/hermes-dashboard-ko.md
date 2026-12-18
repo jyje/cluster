@@ -12,6 +12,33 @@
 실제로 운영 중인 인스턴스는 `hermes-agent-henry`
 ([`clusters/r4spi/apps/hermes-agent-henry.yaml`](../../clusters/r4spi/apps/hermes-agent-henry.yaml))이고, 블루프린트는 [`authentik.yaml`](../../clusters/r4spi/apps/authentik.yaml)의 `authentik-hermes-dashboard`입니다.
 
+## Henry는 gateway Webapp을 씁니다
+
+업스트림은 이 대시보드를 지원 중단했습니다. Henry는 이제 같은 호스트에서 gateway의
+**Webapp**을 포트 9120으로 실행하고, 대시보드(9119)는 꺼져 있습니다. Webapp은 같은
+authentik 제공자를 쓰고 콜백도 같은
+`https://hermes-henry.app.jyje.online/auth/callback`이므로 blueprint는 바뀌지
+않습니다. 로그인과 `trustedProxies`에 관한 나머지 설명은 그대로 적용되며, Henry에서는
+"대시보드"를 "Webapp"으로 읽으면 됩니다.
+
+Henry에 저장된 `config.yaml`은 덮어쓰지 않습니다. `reconcile-config` init
+container가 시작할 때마다 Application이 관리하는 키
+(`providers.litellm-inkling`, `webapp`, `dashboard.trusted_proxies`)만 써 넣습니다.
+
+### Hermes Mobile 연결
+
+Hermes Mobile 앱(iOS, Android, Nous Research)은 대시보드가 아니라 Webapp에 연결합니다.
+
+1. 앱에서 **Connect to a Self-Hosted Server**를 고르고 **Direct**를 선택합니다.
+2. 포트 없이 `https://hermes-henry.app.jyje.online`을 입력합니다.
+3. **Browser** 방식을 고르고 authentik으로 로그인합니다.
+4. 푸시 알림은 앱의 **Settings → Notifications**에서 서버를 페어링합니다.
+   `hermes-mobile-app-connector` 플러그인이 필요하며 Hermes가 첫 시작 때
+   설치합니다. 확인:
+   `kubectl -n hermes-agent-henry exec deploy/hermes-agent-henry -- hermes plugins list`.
+
+차트 가이드: [Hermes Mobile 연결](https://jyje.github.io/hermes-agent-helm/ko/advanced/integrations/mobile/).
+
 ## 로그인은 셸 접근과 같습니다
 
 대시보드는 API 키를 보여주고, 로그인한 사용자는 셸 훅을 만들거나 Chat 탭을 쓸 수 있습니다. 로그인할 수 있는 사람은 사실상 파드에서 명령을 실행할 수 있다고 보세요. 업스트림에는 자체 사용자 허용 목록이 없으므로 **접근 제어는 authentik 애플리케이션의 그룹 바인딩이 전부입니다.** 넓힐 이유가 없다면 `AuthentikAdmin`(그룹 계층 덕분에 `ClusterAdmin`도 들어옵니다)으로만 두세요.
