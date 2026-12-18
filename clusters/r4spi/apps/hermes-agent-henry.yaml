@@ -7,10 +7,14 @@ spec:
   source:
     repoURL: https://github.com/jyje/cluster
     targetRevision: main
-    path: helm/hermes-agent/hermes-agent-1.25.0
+    path: helm/hermes-agent/hermes-agent-1.33.0
     helm:
       valuesObject:
         fullnameOverride: hermes-agent-henry
+        # Chart 1.33.0 ships v1.0.2. v1.0.6 is the release whose gateway
+        # Webapp was verified with the Hermes Mobile connector plugin.
+        image:
+          tag: v1.0.6
         config:
           # Register the in-cluster LiteLLM proxy as a custom OpenAI-compatible
           # provider, then point the model at one of its NVIDIA NIM-backed
@@ -72,32 +76,47 @@ spec:
             default: nvidia/nemotron-3.5-lightning-30b-a3b
           terminal:
             backend: local
-          # Dashboard sign-in goes through authentik (a public PKCE client, no
-          # secret). The provider and its AuthentikAdmin-only binding are the
+          # The gateway Webapp (port 9120) serves the browser workspace, Hermes
+          # Desktop and the Hermes Mobile app. It replaces the deprecated
+          # dashboard on the same host, so the authentik redirect URI
+          # (<public_url>/auth/callback) is unchanged. A non-loopback bind
+          # engages the sign-in gate; the gateway refuses to serve the Webapp
+          # without a provider.
+          webapp:
+            enabled: true
+            host: 0.0.0.0
+            port: 9120
+            public_url: https://hermes-henry.app.jyje.online
+          # Sign-in goes through authentik (a public PKCE client, no secret).
+          # The provider and its AuthentikAdmin-only binding are the
           # authentik-hermes-dashboard blueprint in authentik.yaml. The issuer
-          # ends in the application slug.
+          # ends in the application slug. The mobile app's "Browser" method
+          # uses the same provider through the gateway's native sign-in.
           dashboard:
             oauth:
               self_hosted:
                 issuer: https://authentik.app.jyje.online/application/o/hermes-henry/
                 client_id: hermes-henry-dashboard
-        # The dashboard shows API keys and gives shell access to the pod, so it
-        # is only reachable through authentik. public_url is derived from the
-        # Ingress host below and must equal the redirect URI registered there.
+            # The Higress gateway runs as pods on the worker nodes. Behind
+            # Calico VXLAN the Webapp sees it either as a node address or as
+            # a tunnel address inside the pod network, so list both, or the
+            # session cookies lose Secure depending on the node a request
+            # enters through. The Webapp reads this key even with the
+            # dashboard off.
+            trusted_proxies:
+              - 10.0.4.0/24
+              - 10.1.0.0/16
+        # The deprecated dashboard stays off: the Webapp above serves this
+        # host. Signing in gives shell access to the pod, so it is only
+        # reachable through authentik.
         dashboard:
-          enabled: true
-          # The Higress gateway runs as pods on the worker nodes. Behind
-          # Calico VXLAN the dashboard sees it either as a node address or as
-          # a tunnel address inside the pod network, so list both, or the
-          # session cookies lose Secure depending on the node a request
-          # enters through.
-          trustedProxies:
-            - 10.0.4.0/24
-            - 10.1.0.0/16
-          auth:
-            provider: oidc
+          enabled: false
         service:
           enabled: true
+          ports:
+            - name: webapp
+              port: 9120
+              targetPort: 9120
         ingress:
           enabled: true
           className: higress
@@ -122,7 +141,7 @@ spec:
             item.homer.rajsingh.info/logo: "https://hermes-agent.nousresearch.com/docs/img/logo.png"
             item.homer.rajsingh.info/tag: "hermes-agent #llm #agent #dashboard"
             item.homer.rajsingh.info/type: "Ping"
-            # The page itself redirects to the sign-in, so ping the dashboard's
+            # The page itself redirects to the sign-in, so ping the Webapp's
             # unauthenticated health endpoint. It answers GET only (HEAD is a
             # 405), and Homer pings with HEAD unless told otherwise.
             item.homer.rajsingh.info/endpoint: "https://hermes-henry.app.jyje.online/api/health"
@@ -134,6 +153,7 @@ spec:
               paths:
                 - path: /
                   pathType: Prefix
+                  port: 9120
           tls:
             - secretName: hermes-henry.app.jyje.online
               hosts:
@@ -146,9 +166,11 @@ spec:
           - secretRef:
               name: hermes-henry-inkling-creds
         extraInitContainers:
-          # Bootstrap preserves the writable config. Reconcile only this provider.
-          - name: configure-inkling
-            image: nousresearch/hermes-agent:v0.23.1
+          # Bootstrap preserves the writable config. Reconcile only the keys
+          # this Application owns: the Inkling provider and the Webapp
+          # listener with its trusted proxies.
+          - name: reconcile-config
+            image: nousresearch/hermes-agent:v1.0.6
             # hermes_yaml lives in the source tree, not in the sealed venv
             # (built with --no-install-project), so run from the image WORKDIR.
             workingDir: /opt/hermes
@@ -165,16 +187,30 @@ spec:
                 # the same safe_load/safe_dump API and Hermes's YAML 1.1 rules.
                 import hermes_yaml as yaml
 
+                OWNED = (
+                    ("providers", "litellm-inkling"),
+                    ("webapp",),
+                    ("dashboard", "trusted_proxies"),
+                )
+
                 target = Path("/opt/data/config.yaml")
                 seed = yaml.safe_load(Path("/seed/config.yaml").read_text())
                 current = yaml.safe_load(target.read_text())
-                providers = current.setdefault("providers", {})
-                if not isinstance(providers, dict):
-                    raise ValueError("Hermes providers must be a mapping")
-                name = "litellm-inkling"
-                desired = seed["providers"][name]
-                if providers.get(name) != desired:
-                    providers[name] = desired
+                changed = False
+                for path in OWNED:
+                    desired = seed
+                    for key in path:
+                        desired = desired[key]
+                    parent = current
+                    for key in path[:-1]:
+                        parent = parent.setdefault(key, {})
+                        if not isinstance(parent, dict):
+                            raise ValueError(f"Hermes {key} must be a mapping")
+                    if parent.get(path[-1]) != desired:
+                        parent[path[-1]] = desired
+                        changed = True
+                        print("reconciled", ".".join(path))
+                if changed:
                     original = target.stat()
                     fd, temporary = tempfile.mkstemp(dir=target.parent)
                     try:
