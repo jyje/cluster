@@ -9,7 +9,7 @@ spec:
   source:
     repoURL: https://github.com/jyje/cluster
     targetRevision: main
-    path: helm/grafana/loki-7.3.0
+    path: helm/grafana/loki-7.7.0
     helm:
       valuesObject:
         deploymentMode: SingleBinary
