@@ -154,6 +154,41 @@ async function chartFiles(directory: string, relative = ""): Promise<string[]> {
   return files.sort();
 }
 
+const schemaObject = z.record(z.string(), z.unknown());
+
+function rootValuesSchema(
+  root: Record<string, unknown>,
+): Record<string, unknown> {
+  let schema = root;
+  const seen = new Set<unknown>();
+  // A draft-07 root $ref ignores siblings, including root-level properties.
+  while (Object.hasOwn(schema, "$ref")) {
+    const ref = schema.$ref;
+    if (typeof ref !== "string" || !ref.startsWith("#/") || seen.has(ref)) {
+      throw new Error("Unsupported Helm values schema root reference");
+    }
+    seen.add(ref);
+    let target: unknown = root;
+    for (const token of decodeURIComponent(ref.slice(1)).slice(1).split("/")) {
+      const key = token.replaceAll("~1", "/").replaceAll("~0", "~");
+      if (
+        target === null ||
+        typeof target !== "object" ||
+        !Object.hasOwn(target, key)
+      ) {
+        throw new Error("Invalid Helm values schema root reference");
+      }
+      target = (target as Record<string, unknown>)[key];
+    }
+    // Validate without cloning: the patch must update the original schema.
+    if (target === null || typeof target !== "object" || Array.isArray(target)) {
+      throw new Error("Helm values schema root reference must target an object");
+    }
+    schema = target as Record<string, unknown>;
+  }
+  return schema;
+}
+
 export async function patchResources(
   directory: string,
   files: string[],
@@ -188,13 +223,15 @@ export async function patchResources(
   await writeFile(valuesPath, values.toString());
   if (files.includes("values.schema.json")) {
     const path = join(directory, "values.schema.json");
-    const schema = JSON.parse(await readFile(path, "utf8"));
-    schema.properties ??= {};
-    schema.properties.extraResources = {
+    const root = schemaObject.parse(JSON.parse(await readFile(path, "utf8")));
+    const schema = rootValuesSchema(root);
+    const properties = schemaObject.parse(schema.properties ?? {});
+    properties.extraResources ??= {
       type: "array",
       items: { type: ["object", "string"] },
     };
-    await writeFile(path, JSON.stringify(schema, null, 2) + "\n");
+    schema.properties = properties;
+    await writeFile(path, JSON.stringify(root, null, 2) + "\n");
   }
 }
 
