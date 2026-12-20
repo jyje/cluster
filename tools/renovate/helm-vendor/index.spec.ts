@@ -127,6 +127,42 @@ describe("Helm vendor manager", () => {
     ).rejects.toMatchObject({ code: "ENOENT" });
   });
 
+  it("adds extraResources to the referenced values schema without loosening it", async () => {
+    const chart = join(directory, "helm", "group", "demo-1.10.0");
+    const schemaPath = join(chart, "values.schema.json");
+    const schema = {
+      $schema: "http://json-schema.org/draft-07/schema#",
+      $ref: "#/$defs/helm~1values",
+      $defs: {
+        "helm/values": {
+          type: "object",
+          additionalProperties: false,
+          properties: { extraObjects: { type: "array" } },
+        },
+      },
+    };
+    await writeFile(join(chart, "values.yaml"), "extraObjects: []\n");
+    await writeFile(schemaPath, JSON.stringify(schema));
+
+    await patchResources(chart, ["values.yaml", "values.schema.json"]);
+
+    expect(JSON.parse(await readFile(schemaPath, "utf8"))).toEqual({
+      ...schema,
+      $defs: {
+        "helm/values": {
+          ...schema.$defs["helm/values"],
+          properties: {
+            ...schema.$defs["helm/values"].properties,
+            extraResources: {
+              type: "array",
+              items: { type: ["object", "string"] },
+            },
+          },
+        },
+      },
+    });
+  });
+
   it("does not overwrite a template at the standard patch path", async () => {
     const chart = join(directory, "helm", "group", "demo-1.10.0");
     const templates = join(chart, "templates");
