@@ -10,4 +10,4 @@
 # pull request means the upgrade is approved. The nodes are then upgraded one at a
 # time by hand, following the checklist in the upgrade issue and in the
 # microk8s-release-watch skill.
-track: "1.36"
+track: "1.37"
