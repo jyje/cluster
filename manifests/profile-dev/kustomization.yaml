@@ -7,4 +7,4 @@ resources:
   - network-policy.yaml
 images:
   - name: ghcr.io/jyje/profile-2-dev
-    digest: sha256:79bf76bae6fdd3abb689b53cda7e2a3173a52ed510711eb0345161e35d401735
+    digest: sha256:4e11fdaf972f095d2561d803ea38459aabedcf57b37b8aa86cbc2083a9296bf9
