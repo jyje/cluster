@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: profile-dev
+resources:
+  - deployment.yaml
+  - service.yaml
+  - network-policy.yaml
+images:
+  - name: ghcr.io/jyje/profile-2-dev
+    digest: sha256:79bf76bae6fdd3abb689b53cda7e2a3173a52ed510711eb0345161e35d401735
