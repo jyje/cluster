@@ -17,7 +17,14 @@ spec:
           # Qdrant mmap/allocators fail on 16KB pages, force RPi 4 (4KB page size)
           app.jyje.online/node.family: raspberry-pi
           app.jyje.online/raspi.type: 4b
-        apiKey: "adminqdrant123"
+        # Leave `apiKey` unset. The chart resolves `apiKey.valueFrom` with `lookup`,
+        # which returns nothing when Argo CD renders it, so the key would be empty.
+        env:
+          - name: QDRANT__SERVICE__API_KEY
+            valueFrom:
+              secretKeyRef:
+                name: qdrant-creds
+                key: api-key
         resources:
           requests:
             cpu: "100m"
@@ -30,6 +37,21 @@ spec:
         snapshotPersistence:
           storageClassName: "subdir-usb"
           size: "1Gi"
+        extraResources:
+          # Also read by the open-webui Application.
+          - apiVersion: bitnami.com/v1alpha1
+            kind: SealedSecret
+            metadata:
+              name: qdrant-creds
+              namespace: ollama-system
+            spec:
+              encryptedData:
+                api-key: AgCD7HYWR/1nfboFHFoOajJOF/ILXt5zVVwG/t9W1SuIz6xnLp8OaEuJicfdewbadpq7XfMxBqTfS1zBo5Q3CZYoYPR1LtaFaCC/fCDQsFfhbvR1a3D5OwZqtONUvQAKUS0BusnkkrBQaRuriNUDPWAjOe2CRQTI2gL3YuUd3b8KL3s69EQABDETtbM5MXm6HaQHhPKjpH1EGwforKqtgTyVK9wbWY+OwBhLMgyTXSolGp4rtpFaeys0cJTB2Jt3kY1ZDKOhr/FnQZUm8sn125QZtcMgtDoaYUW0h6GZLYzCn5x+pmpgbixSna4noE+eRs6BieAdIxJQZ8yP1jNsT1TyrnCMaLlOSLsitBoo2FqAOzGUwgM7vEErP4jjfbKpxpD/Gfzc4O9TTn87zx5fI9bnhcI5Cwc0C64q8UEguqVDdZJC+xAb+zsyZOMHZqNVOg4AmSHcUdgtdlWqOB1EyeoNaiv2GOq+8/Xul10SkT6Ojh9AEdm2Igv1PRC/9aD7OAw64/juEgX2kjL9ygzK0WzB2ftq6IyChBTu03VMBD5/wahcn/pYrKFGpboPonaUbOzcJwwTbIFvsubM7AwwC2LVRZOWPXDnj8rIaWx9TpOl1MSevWdT1YR6i6F3Y0gCYtmFVuuilQht2aP6K2lftD34eXxVSZzP+RmsxyylorWPcGtDaKs1GzzmHkJhC4KThZEwasZnBrZuSANqzOYzvDjBw3uP5zm8aM1MAokj4YtC/xYFlOEHIeQyk+0tQWhMS56Px34eGsse5gR/tiEelXK8
+              template:
+                metadata:
+                  name: qdrant-creds
+                  namespace: ollama-system
+                type: Opaque
   destination:
     namespace: ollama-system
     server: 'https://kubernetes.default.svc'
