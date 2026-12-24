@@ -7,7 +7,7 @@ spec:
   source:
     repoURL: https://github.com/jyje/cluster
     targetRevision: main
-    path: helm/argo/argo-workflows-2.0.22
+    path: helm/argo/argo-workflows-2.0.23
     helm:
       valueFiles:
         - values.yaml
