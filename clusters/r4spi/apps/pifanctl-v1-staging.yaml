@@ -85,6 +85,9 @@ spec:
                     pull: up
                   pulsesPerRevolution: 2
                   sampleSeconds: 5
+                  # The fan peaks near 1800 RPM. Higher readings are PWM noise on
+                  # the tachometer input, see jyje/pifanctl#122.
+                  maxRpm: 2500
               control:
                 curve:
                   temperatureLow: 50
