@@ -7,14 +7,10 @@ spec:
   source:
     repoURL: https://github.com/jyje/cluster
     targetRevision: main
-    path: helm/hermes-agent/hermes-agent-1.33.0
+    path: helm/hermes-agent/hermes-agent-1.37.0
     helm:
       valuesObject:
         fullnameOverride: hermes-agent-henry
-        # Chart 1.33.0 ships v1.0.2. v1.0.6 is the release whose gateway
-        # Webapp was verified with the Hermes Mobile connector plugin.
-        image:
-          tag: v1.0.6
         config:
           # Register the in-cluster LiteLLM proxy as a custom OpenAI-compatible
           # provider, then point the model at one of its NVIDIA NIM-backed
@@ -169,8 +165,9 @@ spec:
           # Bootstrap preserves the writable config. Reconcile only the keys
           # this Application owns: the Inkling provider and the Webapp
           # listener with its trusted proxies.
+          # Keep this image on the chart's appVersion.
           - name: reconcile-config
-            image: nousresearch/hermes-agent:v1.0.6
+            image: nousresearch/hermes-agent:v1.1.1
             # hermes_yaml lives in the source tree, not in the sealed venv
             # (built with --no-install-project), so run from the image WORKDIR.
             workingDir: /opt/hermes
