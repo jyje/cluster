@@ -1,0 +1,49 @@
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: github-arc-scale-set-jyje-agent
+spec:
+  project: base
+  source:
+    repoURL: https://github.com/jyje/cluster
+    targetRevision: main
+    path: helm/github-actions-runner-controller/gha-runner-scale-set-0.15.1
+    helm:
+      valueFiles:
+        - values.yaml
+      valuesObject:
+        runnerScaleSetName: r4spi-agent
+        githubConfigUrl: https://github.com/jyje/agent
+        githubConfigSecret: pre-defined-secret
+        controllerServiceAccount:
+          name: github-arc-controller
+          namespace: arc-system
+        minRunners: 0
+        maxRunners: 2
+        containerMode:
+          type: dind
+        template:
+          spec:
+            # Builds and tests run on the faster Pi 5 nodes only.
+            nodeSelector:
+              app.jyje.online/raspi.type: 5b
+            containers:
+              - name: runner
+                image: ghcr.io/actions/actions-runner:latest
+                command: ["/home/runner/run.sh"]
+                # Job steps run here. Image builds run in the dind sidecar,
+                # which the chart defines and these limits do not cover.
+                resources:
+                  requests:
+                    cpu: 500m
+                    memory: 1Gi
+                  limits:
+                    memory: 3Gi
+  destination:
+    namespace: arc-system
+    server: 'https://kubernetes.default.svc'
+  syncPolicy:
+    automated: {}
+    syncOptions:
+      - CreateNamespace=true
