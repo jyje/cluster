@@ -6,16 +6,16 @@ spec:
   project: base
   source:
     repoURL: https://github.com/jyje/pifanctl
-    targetRevision: aa1352d207afa8bfad3c03038072e6e3f3cae998
+    targetRevision: 21ffe00c0c2470be86130b24ad8de0167ab2d88b
     path: charts/pifanctl-operator
     helm:
       valuesObject:
         operatorId: pifanctl-v1-staging
         image:
           repository: ghcr.io/jyje/pifanctl
-          # Stable Python 3.14 runtime (pifanctl 1.5.2). TLS verification stays enabled;
+          # Stable Python 3.14 runtime (pifanctl 1.6.1). TLS verification stays enabled;
           # the cluster CA now carries Key Usage, see docs/operations/cluster-ca-key-usage.md.
-          tag: v1.5.2
+          tag: v1.6.1
           pullPolicy: IfNotPresent
         agent:
           mode: managed
@@ -33,6 +33,24 @@ spec:
           enabled: true
           labels:
             release: prometheus
+        # Dashboard and alerts of the v1 chart. They replace the legacy ones (#470).
+        monitoring:
+          prometheusRule:
+            enabled: true
+            labels:
+              release: prometheus
+            # The fan reports not ready for a few minutes now and then, for
+            # example during a node upgrade. Alert only when it lasts.
+            fanNotReadyFor: 5m
+          # grafana-operator only watches the observability namespace.
+          grafanaDashboard:
+            enabled: true
+            mode: grafanaOperator
+            namespace: observability
+            folder: Hardware
+            instanceSelector:
+              matchLabels:
+                dashboards: r4spi
         # One shared fan on raspi-40 cools the complete four-node rack.
         # Keep the temperature curve aligned with the v0 cluster settings.
         extraResources:
@@ -46,81 +64,6 @@ spec:
                 pod-security.kubernetes.io/enforce: privileged
               annotations:
                 argocd.argoproj.io/sync-options: Delete=false
-          # Interim alerts on the v1 metrics, until the operator chart ships its
-          # own. Remove this block then. Tracking issue: #470.
-          - apiVersion: monitoring.coreos.com/v1
-            kind: PrometheusRule
-            metadata:
-              name: pifanctl-interim
-              labels:
-                release: prometheus
-            spec:
-              groups:
-                - name: pifanctl-interim.rules
-                  rules:
-                    - record: pifanctl:node_temperature_max_celsius:max
-                      expr: max(pifanctl_node_temperature_max_celsius)
-                - name: pifanctl-interim.alerts
-                  rules:
-                    - alert: PifanctlNodeHot
-                      expr: max by (node) (pifanctl_node_temperature_max_celsius) > 75
-                      for: 10m
-                      labels:
-                        severity: warning
-                      annotations:
-                        summary: "{{ $labels.node }} has been above 75°C for 10 minutes"
-                        description: "{{ $labels.node }} is at {{ $value | printf \"%.1f\" }}°C. Check the fan, airflow and workload placement."
-                    - alert: PifanctlNodeCritical
-                      expr: max by (node) (pifanctl_node_temperature_max_celsius) > 82
-                      for: 2m
-                      labels:
-                        severity: critical
-                      annotations:
-                        summary: "{{ $labels.node }} is above 82°C and close to throttling"
-                        description: "{{ $labels.node }} is at {{ $value | printf \"%.1f\" }}°C."
-                    - alert: PifanctlTemperatureMissing
-                      expr: absent(pifanctl_node_temperature_max_celsius)
-                      for: 10m
-                      labels:
-                        severity: critical
-                      annotations:
-                        summary: "No node temperature is reported"
-                        description: "Either no pifanctl agent runs, or its metrics are not scraped. Overheating would go unnoticed."
-                    - alert: PifanctlFanNotReady
-                      expr: max by (fan, node) (pifanctl_worker_fan_ready) == 0
-                      for: 5m
-                      labels:
-                        severity: critical
-                      annotations:
-                        summary: "Fan {{ $labels.fan }} on {{ $labels.node }} is not regulating"
-                        description: "The v1 worker has reported that fan regulation is unhealthy for 5 minutes."
-                    - alert: PifanctlFanStalled
-                      expr: |-
-                        max by (fan, node) (pifanctl_worker_fan_duty_percent) >= 30
-                        and on (fan, node) max by (fan, node) (pifanctl_worker_fan_rpm) == 0
-                        and on (fan, node) max by (fan, node) (pifanctl_worker_fan_tachometer_ready) == 1
-                      for: 5m
-                      labels:
-                        severity: critical
-                      annotations:
-                        summary: "Fan {{ $labels.fan }} on {{ $labels.node }} does not turn"
-                        description: "The requested duty is 30% or more, but the tachometer has read 0 RPM for 5 minutes."
-                    - alert: PifanctlFanTachometerLost
-                      expr: max by (fan, node) (pifanctl_worker_fan_tachometer_ready) == 0
-                      for: 30m
-                      labels:
-                        severity: warning
-                      annotations:
-                        summary: "No tachometer reading from fan {{ $labels.fan }} on {{ $labels.node }}"
-                        description: "A stalled fan cannot be detected while the tachometer is unavailable."
-                    - alert: PifanctlFanWorkerMissing
-                      expr: absent(pifanctl_worker_fan_ready)
-                      for: 10m
-                      labels:
-                        severity: critical
-                      annotations:
-                        summary: "No pifanctl fan worker reports"
-                        description: "Either no v1 fan worker runs, or its metrics are not scraped. The fan may be unmanaged."
           - apiVersion: pifanctl.jyje.online/v1
             kind: Fan
             metadata:

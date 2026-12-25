@@ -28,22 +28,23 @@ cluster value and its own node. If Prometheus is unreachable it uses its own
 node, and if nothing is readable it runs the fan at full speed. When it stops,
 the fan stays at full speed.
 
-## Monitoring (interim)
+## Monitoring
 
-The fan is now driven by the v1 operator, but the dashboard above still comes from the legacy chart, so its fan, control source and fallback panels have no data. Tracking issue: #470.
-
-Until the operator chart ships its own dashboard and alerts, the alerts come from the `pifanctl-interim` PrometheusRule in `clusters/r4spi/apps/pifanctl-v1-staging.yaml`. The legacy rules are turned off.
+The v1 operator chart ships the dashboard and the alerts. They are enabled under `monitoring` in `clusters/r4spi/apps/pifanctl-v1-staging.yaml`. The dashboard is `Hardware / pifanctl v1: temperature and fans`.
 
 | Alert | Fires when |
 | --- | --- |
 | `PifanctlNodeHot`, `PifanctlNodeCritical` | a node is above 75 °C for 10 minutes, or above 82 °C for 2 minutes |
 | `PifanctlTemperatureMissing` | no node temperature arrives for 10 minutes |
+| `PifanctlAgentDown` | a temperature agent is not scraped for 5 minutes |
 | `PifanctlFanNotReady` | the fan worker reports unhealthy regulation for 5 minutes |
-| `PifanctlFanStalled` | duty is 30% or more and the tachometer reads 0 RPM for 5 minutes |
-| `PifanctlFanTachometerLost` | there is no tachometer reading for 30 minutes |
-| `PifanctlFanWorkerMissing` | no fan worker metrics arrive for 10 minutes |
+| `PifanctlFanStalled` | duty is requested and the tachometer reads 0 RPM for 5 minutes |
+| `PifanctlTachometerUnavailable` | the tachometer gives no reading for 10 minutes |
+| `PifanctlFanMissing`, `PifanctlWorkerMissing` | one fan, or every fan worker, stops reporting for 5 minutes |
 
-For the fan state, query `pifanctl_worker_fan_duty_percent`, `pifanctl_worker_fan_rpm` and `pifanctl_worker_fan_ready`.
+A stopped fan makes the worker report 0 RPM and `pifanctl_worker_fan_tachometer_ready` 0 at the same time. Do not require a ready tachometer in a stall alert: that condition can never be true.
+
+When a component moves to another chart, move its dashboard and alerts in the same change. Then check that every query returns data and that each alert can fire.
 
 ## Day-to-day
 
