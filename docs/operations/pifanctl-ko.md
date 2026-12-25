@@ -5,21 +5,22 @@
 ## 개요
 
 [pifanctl](https://github.com/jyje/pifanctl)은 클러스터의 PWM 팬을 제어하고
-모든 노드의 온도를 기록합니다.
+모든 노드의 온도를 기록합니다. `clusters/r4spi/apps/pifanctl-v1-staging.yaml`에
+선언되어 있으며, pifanctl 저장소의 오퍼레이터 차트를 릴리스 커밋으로 고정해
+사용합니다.
 
 | 구성 | 위치 | 하는 일 |
 | --- | --- | --- |
-| `agent` | 모든 노드의 DaemonSet | `pifanctl_temperature_celsius{node,zone,type}` 발행 |
-| `controller` | 팬이 달린 노드의 DaemonSet | 가장 뜨거운 노드(`max(pifanctl_temperature_celsius)`) 기준으로 팬 구동 |
+| 오퍼레이터 | `pifanctl`의 Deployment | `Fan`과 `CoolingZone` 리소스를 worker 계획으로 변환 |
+| Agent | `pifanctl-workers`의 DaemonSet, 모든 노드 | `pifanctl_temperature_celsius{node,zone,type}` 발행 |
+| Worker | `pifanctl-workers`의 Deployment, 팬이 달린 노드 | 존에서 가장 뜨거운 노드 기준으로 팬을 구동하고 타코미터를 읽음 |
 | Prometheus | `observability` | 온도를 30일 보관 |
-| 대시보드, 알림 | Grafana, Prometheus | `Hardware / pifanctl` 대시보드와 `Pifanctl*` 알림 |
+| 대시보드, 알림 | Grafana, Prometheus | 아래 모니터링 참고 |
 
-`clusters/r4spi/apps/pifanctl.yaml`에 선언되어 있고, pifanctl 저장소가 발행한
-차트를 벤더링해서(`helm/pifanctl/pifanctl-<version>`) 사용합니다.
+worker가 존 구성원의 온도를 잃거나 멈추면 팬은 최대 속도로 돕니다.
 
-컨트롤러는 한 가지 소스에만 의존하지 않습니다. 매 주기마다 클러스터 값과 자기
-노드 값 중 높은 쪽을 쓰고, Prometheus에 닿지 못하면 자기 노드를, 아무것도 읽을
-수 없으면 팬을 최대 속도로 돌립니다. 컨트롤러가 멈추면 팬은 최대 속도로 남습니다.
+옛 `pifanctl` Application(차트 0.x)은 v1 차트가 대시보드와 알림을 넘겨받은 뒤
+제거했습니다. 아래에서 "이력"으로 표시한 절은 옛 차트에 대한 설명입니다.
 
 ## 모니터링
 
@@ -41,16 +42,13 @@
 
 ## 일상 운영
 
-- **팬이 클러스터를 따르고 있나?** 대시보드의 "Where the controller got its
-  temperature"가 계속 `prometheus`여야 합니다. `local`은 Prometheus를 잃었다는
-  뜻이고 `failsafe`는 센서를 전혀 읽지 못한다는 뜻입니다.
-- **팬이 달린 노드 추가.** `pifanctl.yaml`의 `controllers`에 자체 `nodeSelector`를
-  가진 그룹을 추가합니다. 노드는 최대 한 그룹에만 일치해야 하며, 라즈베리 파이
-  5는 `driver: sysfs`를 쓰세요.
-- **곡선 조정.** `controllerDefaults.curve`(또는 그룹별): `tempLow` 미만은 유휴,
-  `tempHigh`에서 `dutyMax`까지 선형 증가, `dutyDownStep`만큼 히스테리시스.
-- **업그레이드.** 새 차트를 `helm/pifanctl/`에 벤더링하고(`helm-chart-vendor`
-  스킬 참고) `pifanctl.yaml`의 경로를 바꿉니다.
+- **팬이 클러스터를 따르고 있나?** `kubectl get fans,coolingzones`가 Ready여야
+  합니다. 대시보드에서 듀티와 존 온도를 함께 볼 수 있습니다.
+- **팬이 달린 노드 추가.** `pifanctl-v1-staging.yaml`의 `extraResources`에 `Fan`과
+  `CoolingZone`을 추가합니다.
+- **곡선 조정.** 같은 파일에서 `Fan`의 제어 설정을 수정합니다.
+- **업그레이드.** `targetRevision`을 릴리스 커밋으로, 이미지 태그를 같은 버전으로
+  바꿉니다.
 
 ## 보관(Retention)
 
@@ -61,7 +59,7 @@ Prometheus는 30일을 보관하며 18 GB 상한을 둡니다(`lgtm-prometheus.y
 30일을 넘는 이력은 recording rule `pifanctl:node_temperature_max_celsius:max`를
 장기 저장소로 보내세요.
 
-## 롤아웃: 손으로 적용한 Deployment 교체
+## 롤아웃: 손으로 적용한 Deployment 교체 (이력)
 
 git에 선언하기 전의 pifanctl은 `pifanctl` 네임스페이스에 직접 적용한
 Deployment(업스트림 매니페스트를 `kubectl apply`한 뒤 수정)로 돌았습니다. 이
@@ -102,7 +100,7 @@ Duty: 86.3%, Temperature: 70.5°C, Following: raspi-51, Source: prometheus, Node
 **롤백.** git에서 `controllers.default.enabled: false`로 컨트롤러를 끄고 1단계에서
 저장한 파일을 `kubectl apply -f` 합니다. 에이전트는 그대로 둬도 됩니다.
 
-## 롤아웃 완료
+## 롤아웃 완료 (이력)
 
 2026-10-01에 롤아웃했습니다. `pifanctl` Application이 동기화된 뒤 손으로 적용했던
 Deployment를 제거했고, 그 이후 컨트롤러는 클러스터 최고 온도를 기준으로 팬을
@@ -125,7 +123,7 @@ ARC 업그레이드 후에는 `kubectl get autoscalingrunnersets -n arc-system`�
 비어 있으면 스케일 셋 Application을 sync한 뒤 워크플로 하나를 돌려 러너가 잡을
 집어가는지 확인하세요.
 
-## 시험을 위해 멈추기, 그리고 복구
+## 시험을 위해 멈추기, 그리고 복구 (이력)
 
 같은 팬을 구동하는 시험(예: 브랜치의 새 컨트롤러)은 이 릴리스와 나란히 돌면 안 됩니다.
 컨트롤러 두 개가 한 핀을 두고 다투기 때문입니다. 이 릴리스를 멈출 때 함정이 둘 있습니다.
