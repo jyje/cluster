@@ -4,29 +4,24 @@
 
 ## Overview
 
-The active CRD runtime is declared in `clusters/r4spi/apps/pifanctl-v1-staging.yaml`.
-It uses the v1 operator chart, four managed temperature agents and one worker
-for the shared rack fan. Earlier sections below retain the legacy rollout
-history; the current release procedure is recorded at the end of this document.
-
 [pifanctl](https://github.com/jyje/pifanctl) controls the PWM fan of the
-cluster and records the temperature of every node.
+cluster and records the temperature of every node. It is declared in
+`clusters/r4spi/apps/pifanctl-v1-staging.yaml`, which uses the operator chart
+from the pifanctl repository at a pinned release commit.
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| `agent` | DaemonSet on every node | Publishes `pifanctl_temperature_celsius{node,zone,type}` |
-| `controller` | DaemonSet on the node that has the fan | Drives the fan from the hottest node (`max(pifanctl_temperature_celsius)`) |
+| Operator | Deployment in `pifanctl` | Turns the `Fan` and `CoolingZone` resources into worker plans |
+| Agent | DaemonSet in `pifanctl-workers`, on every node | Publishes `pifanctl_temperature_celsius{node,zone,type}` |
+| Worker | Deployment in `pifanctl-workers`, on the node that has the fan | Drives the fan from the hottest node of its zone and reads the tachometer |
 | Prometheus | `observability` | Keeps the temperatures (30 days) |
-| Dashboard, alerts | Grafana, Prometheus | `Hardware / pifanctl` dashboard and `Pifanctl*` alerts |
+| Dashboard, alerts | Grafana, Prometheus | See Monitoring below |
 
-It is declared in `clusters/r4spi/apps/pifanctl.yaml` and vendored from the
-chart published by the pifanctl repository
-(`helm/pifanctl/pifanctl-<version>`).
+If the worker loses the temperature of a zone member, or stops, the fan runs at
+full speed.
 
-The controller never relies on one source. Each cycle it uses the higher of the
-cluster value and its own node. If Prometheus is unreachable it uses its own
-node, and if nothing is readable it runs the fan at full speed. When it stops,
-the fan stays at full speed.
+The legacy `pifanctl` Application (chart 0.x) was retired after the v1 chart took
+over the dashboard and alerts. Sections marked as history below describe it.
 
 ## Monitoring
 
@@ -48,16 +43,13 @@ When a component moves to another chart, move its dashboard and alerts in the sa
 
 ## Day-to-day
 
-- **Is the fan following the cluster?** In the dashboard, "Where the controller
-  got its temperature" should stay `prometheus`. `local` means it lost
-  Prometheus, `failsafe` means it cannot read any sensor.
-- **Add a node with a fan.** Add a controller group with its own `nodeSelector`
-  to `controllers` in `pifanctl.yaml`. A node must match one group at most. Use
-  `driver: sysfs` for a Raspberry Pi 5.
-- **Tune the curve.** `controllerDefaults.curve` (or per group): idle below
-  `tempLow`, ramp to `dutyMax` at `tempHigh`, and `dutyDownStep` of hysteresis.
-- **Upgrade.** Vendor the new chart under `helm/pifanctl/` (see the
-  `helm-chart-vendor` skill) and change the path in `pifanctl.yaml`.
+- **Is the fan following the cluster?** `kubectl get fans,coolingzones` should
+  show Ready. The dashboard shows the duty next to the zone temperature.
+- **Add a node with a fan.** Add a `Fan` and a `CoolingZone` to `extraResources`
+  in `pifanctl-v1-staging.yaml`.
+- **Tune the curve.** Edit the control settings of the `Fan` in the same file.
+- **Upgrade.** Move `targetRevision` to the release commit and the image tag to
+  the same version.
 
 ## Retention
 
@@ -69,7 +61,7 @@ month, so the budget is decided by the other workloads. For history beyond 30
 days, send the recording rule `pifanctl:node_temperature_max_celsius:max` to a
 long-term store.
 
-## Rollout: replacing the hand-applied Deployment
+## Rollout: replacing the hand-applied Deployment (history)
 
 Before this was declared in git, pifanctl ran as a Deployment applied by hand
 (`kubectl apply` of the upstream manifest, then edited in place) in the
@@ -114,7 +106,7 @@ Duty: 86.3%, Temperature: 70.5°C, Following: raspi-51, Source: prometheus, Node
 `controllers.default.enabled: false` in git) and `kubectl apply -f` the file
 saved in step 1. The agents can stay.
 
-## Rolled out
+## Rolled out (history)
 
 Rolled out on 2026-10-01. The hand-applied Deployment was removed after the
 `pifanctl` Application synced, and the controller has driven the fan from the
@@ -137,7 +129,7 @@ restored it and the listener came back. After any ARC upgrade, check
 `kubectl get autoscalingrunnersets -n arc-system`, sync the scale set
 Application if it is empty, and run one workflow to see a runner pick it up.
 
-## Pausing for a trial, and recovering
+## Pausing for a trial, and recovering (history)
 
 A trial that drives the same fan (for example a new controller from a branch)
 must not run next to this one: two controllers on one pin fight over it. Pausing
@@ -257,9 +249,8 @@ publishing a stable v1 release.
 ## v1 managed runtime and RPM feedback
 
 The current deployment is `clusters/r4spi/apps/pifanctl-v1-staging.yaml`.
-It pins the released v1.5.2 operator chart source and `v1.5.2` Python 3.14 runtime, uses four
-managed temperature agents and one worker for the shared rack fan. The legacy
-chart declaration does not run another actuator.
+It pins a released operator chart source and the matching Python 3.14 runtime, uses four
+managed temperature agents and one worker for the shared rack fan.
 
 The Fan declares `spec.feedback.tachometer` on BCM23 (physical pin 16), with
 `pull: up`, two pulses per revolution and a five-second rolling window. The
@@ -491,3 +482,27 @@ once. While no worker holds a fresh heartbeat the Fan is not regulating, see
 Revert this Application's source to
 `aba63731a4e71776f0e39b4586019e64e429aeca` and image to `v1.5.1` through GitOps.
 Both releases use the same CRDs, namespaces and feedback settings.
+
+## v1.6.1 GitOps rollout (2026-12-25)
+
+The Application pins the released chart at
+`21ffe00c0c2470be86130b24ad8de0167ab2d88b` and image `ghcr.io/jyje/pifanctl:v1.6.1`.
+The chart now ships the dashboard and alerts, which replace the interim
+PrometheusRule and the legacy dashboard. Deployment PR #585 was merged as
+`e86602eeace50b385d983b5ccc9913da5743660d`.
+
+Observed between 07:20 and 07:30 UTC:
+
+- The operator, four agents and the worker run v1.6.1 and are Ready with no restarts.
+- The Fan and CoolingZone are Ready, and all four node temperatures are `Fresh`.
+- The nine alerts and the recording rule are loaded and healthy, and none fires.
+- Every dashboard query returns data.
+- This Application does not prune, so `pifanctl-interim` was deleted by hand after
+  the new rules were loaded. The Application then returned to Synced/Healthy.
+
+No alert was made to fire on the live fan. The firing conditions are covered by
+the promtool tests of the pifanctl repository.
+
+### Rollback
+
+Revert PR #585 through GitOps. This also brings the interim PrometheusRule back.
