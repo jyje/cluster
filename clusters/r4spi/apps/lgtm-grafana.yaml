@@ -201,6 +201,105 @@ spec:
                   wal_sender_timeout: 60s
                   wal_receiver_timeout: 60s
                   wal_keep_size: 2048MB
+                  # Fewer bytes to write to disk and to archive.
+                  wal_compression: zstd
+              plugins:
+                - name: barman-cloud.cloudnative-pg.io
+                  isWALArchiver: true
+                  parameters:
+                    barmanObjectName: grafana-pg-backup
+
+          # Backups of grafana-pg to a bucket outside the cluster.
+          - apiVersion: bitnami.com/v1alpha1
+            kind: SealedSecret
+            metadata:
+              name: grafana-pg-backup
+              annotations:
+                argocd.argoproj.io/sync-wave: "-1"
+            spec:
+              encryptedData:
+                accessKeyId: AgAnUBYHbtaWCEnb2xjtTveQI7Zuzy2Prs0zdfXJXm6PXwCdbpCJkur4YKtttwobaHJsMx8r0I7ob0gipdhytbEdMvfobf7ox/9bDfmhSem+bpTuvab5tQtzrrY9U4L6UWaMuw0K6a/BrMZvkqoEY4Scqab0ELzkqCUHJV8/CdnWGbmQo+Gpo1wQt4C1Hl3FO8hx3T5MLO6UUDpEgbn8M+ZeUGaw8cLkvRQL+ACjtgKHR4jcVKhCdXwc8P+V+ajjGzkAVbwiRJE4Nv6+8rloDgHqZICrP9F+ROeck9JBnSHhaQJhk3RQSj4WujBSguVdfc5209gGiXLeWQjS6/Am5X3mjgQiMSdTZh/gUcux9nUaYZ7if7ZCat3PrdGAjyjquhnF95ItiLOiBAzcYvbyihYpvXEc9GQQdEQ6IwdpdHcQyVf0SgoHKsNG9seA2K8RPqLtf1XJjjgDjnnEZn+aQ4AQF+yXogZl6MEPASAPx5e2R9ShkcWRqde7ohA8OBl73GSnk0uG2U5tJS7eRmxSuQuBsYYNWWcHwgYqwV1V2wgHQvkxhzn5FWhQolCwNnyg+fj51L4veKoa+xK6RXwJE5Wx+U2CFr6IWyaRbQ2LOHLJAXG4P5SSkWHT0sWn2PsE2iB+jsAo2z58nuHJSK4GELC5ump0ESvXcFypnhp7mjnIBReM78mArqg+4gJ3A8Dfl6d3kOGHkaLt/clVNqrJmm47XmhsfKOTTuCc
+                secretAccessKey: AgB9Q+1DYfodARZ3Hs5OKDVEinQ3OtJJ4rqdDAnLUYp7FpJIO56jxeCdXy5ttBzOfj8bejP7x9FrQl55Z1ORlncUaqC7OKY5ZRtU8VNdV9U8TOWHV+vGMrw7KB6tTAKHgfd5YI4u/+83H1bhkucdljHOfw4Zds9sMn1j5mO4H4WctgY58VjWwaMUhxp5jqCBEkem6YbmrvbGppRwmOSpGcjvRsVc5DMYFVpLQeaMOTfqCq4XCmFbAkIz83qTQxuGhRFI9nmQVpOgC+4wNDVYEYVkBcF5K9PbVod1+JssstQsK3N7tD7AMOb+odofDihoSfwUgrzP3FL1ZhNnuvkDKCgZ5Nofqj0qIRLqhw8Xt5g95a6kBBNmRz3Q+C0gh1XIVBSRacCSLdziJTh+7VxqfDsoZEBzF5JJRqJEJPPDn9pxb07sD4/emNC4egP8XWjsJ2UkrjVmEyIevZ89JIzAJHLCY0Q0xKF7cgdSOwGzu7c9qkgbSs7NSa/SSCg2AqnItQGKBnLUcqDah0rKwEUjYlyFiqBZpiodPLh9sgMg81plqT0xAqXUcOIX9Ui8Jj8xYzllcR8GJ9/dp6GJmODl9CFcGotnyl8duarLdMr2qKhzjrhjlcY7O/CL4DP1ALK/D0liSY41SpC+xLL7UHfyn+4kUiThn+sCWmsYKI4RFiEc/+9xAFHi/gWHO8s007QdmOy/S89cKJlxSi7fIcJtp7mOw9HBNzQe0HMoRr/QbK09
+                endpoint: AgCmTdjynCkbusnf1NRYLHZqtgje/MWUjiAq54qki/qCn23WGV2kkjtCAeuTG31enhS1EB7jTYGHI48c71ndvbcYTGn7Oop+3luFAiY3F1k2eCV9VljNSD5VRGUUeQFCne8/luf5/lEt+5xqZ+A99givLHNmx3PuY8bOR0zDOwl7WRyDHfncFP1A+IqBJlhOggsAlnWG3pHulmNlopcuXpu9NzqtuWhf8GaVCY8yeKqbOKixkL4fsNYOo6ZFrpQzIabw0tnyPlEJPFoOJqEzIpMGk87pXk9M4X4YHH3Sg11Z8Owo16JCq9BrgdSjMy8zTR0gWPINb/wqdF8oYsngGNIsBUWwtchmgLvYDXecjEE5ySZQi+VZVsFbG/H1R9oPIHQBnwWB8en24pE/9c5DL9duFDLLAYWSJ3LJbXVYNPWeTLSdcV4v14B7gL9yqN7v+h5URdzO+Zoa2ywQS1zjUO9IAXv4pmfUm3m3OvJdsd0u60djy/m9t6F1jVt5UA2f4YbjJ7t+MyKdBhrlsCaRkqsytKHnxl0PvyK/xgA+EbfMSYnrc884otOuSZguUL/imhQ9Rb217yWcCl4pBemlRxDx7qxqucDmKzbEbOa2m5mIe9PImz/2zWcZ+8gNYqyLM7tcgFYTt6qVj/rPyEiuDE/J39RHThrfz49WFCpINs3dvPMcHR3iUA0O6aK2gA8sCzjiMq9gnfdJ+uRox+nQzxcrUECXPY1jHfai3MdSBJGUxQRhu4yDKg==
+                region: AgBTad4l79EpM3u/JHYfkhtbc+TMjVP+tqz6BNkPwzewGbKMjMc+ZifcKB2uzSpsEGtVhyiG5BAThAydUNbbguIhkCJX+WH9GjFMoTiLe7maW+HQepRGLYacR3Wm3Ud3ROldB5wDrVl9ErpLZZ9ETjffU4wtbnxJCdsWYEqD1KrwTSgq/UX9z/wmLMmY4cgtwPD4sYFhZrqIfL5HKutBiYBBjsHtp91COrX++X/PbXoEPOZ5+FKFQfvWINyTFrAM/tC75Wz6cUMVWOmho0TI5se9OKNQ/ARmIz68s9F1FvZtStycOKWOVz8vzQ0aa+Olq1WAY1R4N6Mb4MtqNJHQ4saqCcx14ouCrV/Xl4CcLDYc5+iiN+NRbSZwO78g4pfC42J2m8FEAmEJH2RbuZQSdFxfCQc4qaZogKS7apjJfPsLNT9WRC7c3UxU6dsN5lbTBpfyFIs2WdBtJoFrxCq3q8hOnq8baMAunbWGVL3nZTImA1vWn4ZnTMFnO6CEIXJx+20LaxfQ3ywa22DH1xCVFVc/d2EBi1vJDB+RQyhDIsPwqbexxdi1IyqUtfbSYLp3TAjtRbqn0jThUwwtJ2R7jDdL4Q4gxXYYEI6zoE7KaZ/wDRMgHS7MHF1t2PMRhS1AddvV6MmuwhSo2QD6JcmMOtyrivOkr5tzr7IHa2OSQzaiY+hyW63l2EmtbNc0JTTdKSYflveUx+xDwsStdw==
+                sseCustomerKey: AgAHqQoBqY+GC7cY7orhkSC85p0538qcwIb/PJk+xjBhEmRoPsMAoCMe3zEtT48RMRy8pHG1aINLkL09FjMncVU+p04pbnWmYhj/sIcS4rQ+1HnPGu/ODwV+vAbhx3M2Cxb4xl0n60YTpMCn566yplSbpM8G9WGymd1YcwnXTQBP734PLvZUdmpaR2pzIvLNtxDgq+ONJVsAwE9aJR9GOP567lLvZYPtBoxMogLKoALMFiMs2y8NH3dzpqUID78CDWWH2+nZHE2Exzcb+Bz49oqEhITU0KZ5sY9g3WRptIVCey0/zHNKloJvdBwG5nDUpE09xmnUjnFCeYk651OUM/T49TChiyUpzl8iW5rpnPn+otUKYqCCW4Xsmo6J/pXoms2c0/FUPYqeKqvdIsKjY5pQLLfnHG5pi+UT4zZCmkyukiEDJZDIXRrITUOO4nVf92mkMEatg1o4GqmQ59x14/UBloA1Qlr9wTQwla8Tx8dvACYmghckg2SztlQFSDKIv4msxMfvr4zXO7zYKcveeBca6u4qgDW92DVbb50JmMBz4uyu7l/4rYYEhdsIEzk7Vp2rsSPyA+/sUb/5VnmiB4QMJ5Ul2uF5atlTITavhHnMnL12hX7G+3/mvtlSllK+HnRdZePjAHU73zrWISMS6qVKoOj7iq5oeAR9N0wD+Yy8YS/exBAUDT0/sHVBNldjvc9Br4NFpwhR3pN83BaFKal2MoqIpT4BT3lFhj6KzXvcggTagXYUs3C7RObOsg==
+              template:
+                metadata:
+                  name: grafana-pg-backup
+                type: Opaque
+
+          - apiVersion: barmancloud.cnpg.io/v1
+            kind: ObjectStore
+            metadata:
+              name: grafana-pg-backup
+              annotations:
+                argocd.argoproj.io/sync-wave: "-1"
+            spec:
+              # Keep this shorter than the 30 day lifecycle rule of the bucket,
+              # which would otherwise remove files that a restore still needs.
+              retentionPolicy: 14d
+              configuration:
+                destinationPath: s3://r4spi-microk8s/postgres
+                s3Credentials:
+                  accessKeyId:
+                    name: grafana-pg-backup
+                    key: accessKeyId
+                  secretAccessKey:
+                    name: grafana-pg-backup
+                    key: secretAccessKey
+                  region:
+                    name: grafana-pg-backup
+                    key: region
+                  # The provider does not store this key. Keep a copy outside the
+                  # cluster and never change it for this path, or the backups
+                  # cannot be read.
+                  sseCustomerKey:
+                    name: grafana-pg-backup
+                    key: sseCustomerKey
+                data:
+                  compression: gzip
+                  jobs: 1
+                wal:
+                  # Most segments are nearly empty, so 16 MiB shrinks to about 20 KiB.
+                  compression: gzip
+              instanceSidecarConfiguration:
+                env:
+                  # ObjectStore can only take the endpoint in plain text, so the
+                  # S3 client reads it from here instead.
+                  - name: AWS_ENDPOINT_URL_S3
+                    valueFrom:
+                      secretKeyRef:
+                        name: grafana-pg-backup
+                        key: endpoint
+                  # Newer S3 clients add checksums that not every S3 compatible service accepts.
+                  - name: AWS_REQUEST_CHECKSUM_CALCULATION
+                    value: when_required
+                  - name: AWS_RESPONSE_CHECKSUM_VALIDATION
+                    value: when_required
+                resources:
+                  requests:
+                    cpu: 10m
+                    memory: 64Mi
+                  limits:
+                    memory: 512Mi
+
+          - apiVersion: postgresql.cnpg.io/v1
+            kind: ScheduledBackup
+            metadata:
+              name: grafana-pg
+              annotations:
+                # After the Cluster is healthy, because the first backup starts right away.
+                argocd.argoproj.io/sync-wave: "1"
+            spec:
+              # Seconds first, in UTC: Sunday 01:05, which is 10:05 in Asia/Seoul.
+              schedule: "0 5 1 * * 0"
+              immediate: true
+              backupOwnerReference: self
+              cluster:
+                name: grafana-pg
+              method: plugin
+              pluginConfiguration:
+                name: barman-cloud.cloudnative-pg.io
 
   destination:
     server: https://kubernetes.default.svc
