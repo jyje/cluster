@@ -6,16 +6,16 @@ spec:
   project: base
   source:
     repoURL: https://github.com/jyje/pifanctl
-    targetRevision: 569f2f17c935f9e6183daca2b9c42f63f06f3494
+    targetRevision: 6639863af950100d36aa971dff904c086f1c1b52
     path: charts/pifanctl-operator
     helm:
       valuesObject:
         operatorId: pifanctl-v1-staging
         image:
           repository: ghcr.io/jyje/pifanctl
-          # Stable Python 3.14 runtime (pifanctl 1.6.2). TLS verification stays enabled;
+          # Stable Python 3.14 runtime (pifanctl 1.6.3). TLS verification stays enabled;
           # the cluster CA now carries Key Usage, see docs/operations/cluster-ca-key-usage.md.
-          tag: v1.6.2
+          tag: v1.6.3
           pullPolicy: IfNotPresent
         agent:
           mode: managed
