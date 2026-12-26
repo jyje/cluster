@@ -19,7 +19,11 @@ spec:
         existingSecret: agent-redis-auth
         redis:
           config:
-            appendonly: "yes"
+            # Keep the queue in memory. The three copies cover a lost pod,
+            # run state is in PostgreSQL, and the shared disk has no room for
+            # three more writers (#607).
+            appendonly: "no"
+            save: '""'
           resources:
             requests:
               cpu: 25m

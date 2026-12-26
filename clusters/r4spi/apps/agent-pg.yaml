@@ -34,7 +34,11 @@ spec:
               name: agent-pg
               namespace: "{{ .Release.Namespace }}"
             spec:
-              instances: 3
+              # One instance on purpose. Every volume in the cluster shares one
+              # USB disk that is about 80% busy, and copying two replicas
+              # slowed other applications down (#607). More instances need
+              # faster storage first.
+              instances: 1
               imageName: ghcr.io/cloudnative-pg/postgresql:18.3-system-trixie
               storage:
                 size: 4Gi
@@ -54,32 +58,6 @@ spec:
                   # create it later.
                   postInitApplicationSQL:
                     - CREATE EXTENSION IF NOT EXISTS vector
-              topologySpreadConstraints:
-                - maxSkew: 1
-                  topologyKey: kubernetes.io/hostname
-                  whenUnsatisfiable: DoNotSchedule
-                  labelSelector:
-                    matchLabels:
-                      cnpg.io/cluster: agent-pg
-              failoverDelay: 30
-              postgresql:
-                # A commit waits for one replica, so a failover does not lose
-                # an approved workflow step.
-                synchronous:
-                  method: any
-                  number: 1
-                  dataDurability: required
-                # Same values as litellm-pg: the CNPG defaults cause false
-                # failovers on short network blips and a too small WAL window.
-                parameters:
-                  # Wait until the replica has received the commit, not until
-                  # it is flushed there. All volumes share one USB disk, so
-                  # the second flush only doubled the commit time (about 390
-                  # to 200 ms).
-                  synchronous_commit: remote_write
-                  wal_sender_timeout: 60s
-                  wal_receiver_timeout: 60s
-                  wal_keep_size: 2048MB
   destination:
     server: https://kubernetes.default.svc
     namespace: agent
