@@ -1,0 +1,54 @@
+# Public entry of the Agent Workbench. The chart creates no Ingress. Only the
+# web Service is exposed: it proxies /api to FastAPI inside the cluster.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: agent-ingress
+spec:
+  project: base
+  source:
+    repoURL: https://github.com/jyje/cluster
+    targetRevision: main
+    path: helm/jyje/manifest-group-0.1.0
+    helm:
+      valuesObject:
+        manifests:
+          - apiVersion: networking.k8s.io/v1
+            kind: Ingress
+            metadata:
+              name: agent
+              namespace: "{{ .Release.Namespace }}"
+              labels:
+                app.kubernetes.io/name: agent
+              annotations:
+                cert-manager.io/cluster-issuer: higress-letsencrypt-prod
+                nginx.ingress.kubernetes.io/ssl-redirect: "true"
+                # Runs stream over server-sent events. The Higress gateway
+                # does not buffer them and keeps an idle connection for an
+                # hour, so no timeout annotation is needed.
+            spec:
+              ingressClassName: higress
+              rules:
+                - host: agent.app.jyje.online
+                  http:
+                    paths:
+                      - path: /
+                        pathType: Prefix
+                        backend:
+                          service:
+                            name: agent-web
+                            port:
+                              name: http
+              tls:
+                - hosts:
+                    - agent.app.jyje.online
+                  secretName: agent.app.jyje.online
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: agent
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
