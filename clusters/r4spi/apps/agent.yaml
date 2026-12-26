@@ -1,0 +1,56 @@
+# Agent Workbench (https://github.com/jyje/agent): the Next.js web UI, the
+# FastAPI server and the Aegra agent server. The chart pins the three images
+# to one source commit, so an update is a new chart version. Its stores and
+# credentials are in agent-pg.yaml, agent-redis.yaml and agent-secrets.yaml.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: agent
+spec:
+  project: base
+  source:
+    repoURL: https://github.com/jyje/cluster
+    targetRevision: main
+    path: helm/agent/agent-0.2.7-build.1
+    helm:
+      valuesObject:
+        # Same as values-production.yaml of the chart: external stores only,
+        # sign-in required, and network policies that let only the web pods
+        # reach the API and only the API reach Aegra.
+        production: true
+        local:
+          enabled: false
+        connectionSecret: agent-ha-connections
+        # Scripted replies. No model provider key is stored on the server.
+        provider: fake
+        api:
+          envSecret: agent-auth
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 768Mi
+        aegra:
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 768Mi
+        web:
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: agent
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
