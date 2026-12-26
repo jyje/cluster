@@ -72,6 +72,11 @@ spec:
                 # Same values as litellm-pg: the CNPG defaults cause false
                 # failovers on short network blips and a too small WAL window.
                 parameters:
+                  # Wait until the replica has received the commit, not until
+                  # it is flushed there. All volumes share one USB disk, so
+                  # the second flush only doubled the commit time (about 390
+                  # to 200 ms).
+                  synchronous_commit: remote_write
                   wal_sender_timeout: 60s
                   wal_receiver_timeout: 60s
                   wal_keep_size: 2048MB
