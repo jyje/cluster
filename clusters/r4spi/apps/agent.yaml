@@ -11,7 +11,7 @@ spec:
   source:
     repoURL: https://github.com/jyje/cluster
     targetRevision: main
-    path: helm/agent/agent-0.2.7-build.1
+    path: helm/agent/agent-0.2.8-build.1
     helm:
       valuesObject:
         # Same as values-production.yaml of the chart: external stores only,
