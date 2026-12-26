@@ -1,0 +1,79 @@
+# Redis of the Agent Workbench: the run queue and event broker of Aegra.
+# Clients use the HAProxy Service, which follows the Sentinel primary.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: agent-redis
+spec:
+  project: base
+  source:
+    repoURL: https://github.com/jyje/cluster
+    targetRevision: main
+    path: helm/redis-ha/redis-ha-4.38.0
+    helm:
+      valuesObject:
+        fullnameOverride: agent-redis
+        replicas: 3
+        auth: true
+        # Sealed in agent-secrets.yaml.
+        existingSecret: agent-redis-auth
+        redis:
+          config:
+            appendonly: "yes"
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+        sentinel:
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+        splitBrainDetection:
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+        persistentVolume:
+          size: 1Gi
+        podDisruptionBudget:
+          maxUnavailable: 1
+        networkPolicy:
+          enabled: true
+        haproxy:
+          enabled: true
+          replicas: 2
+          IPv6:
+            enabled: false
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          podDisruptionBudget:
+            maxUnavailable: 1
+          networkPolicy:
+            enabled: true
+            # Only the Aegra server uses Redis.
+            ingressRules:
+              - selectors:
+                  - podSelector:
+                      matchLabels:
+                        app.kubernetes.io/name: agent
+                        app.kubernetes.io/component: aegra
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: agent
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
