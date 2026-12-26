@@ -1,0 +1,86 @@
+# PostgreSQL of the Agent Workbench: sessions, runs and Aegra checkpoints.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: agent-pg
+spec:
+  project: base
+  source:
+    repoURL: https://github.com/jyje/cluster
+    targetRevision: main
+    path: helm/jyje/manifest-group-0.1.0
+    helm:
+      valuesObject:
+        manifests:
+          # Credentials of the database owner. The same password is inside
+          # DATABASE_URL in agent-secrets.yaml.
+          - apiVersion: bitnami.com/v1alpha1
+            kind: SealedSecret
+            metadata:
+              name: agent-pg-creds
+              namespace: "{{ .Release.Namespace }}"
+            spec:
+              encryptedData:
+                username: AgCDxzl4pY3c49NFcn4GqLceGAip9FAaJutbD4kwLB7DZRowjOncH+b6gFmrt5eqi501jpkNIWY9ELiOZ8PwJ4qGJqmFGuIvY45Lk+1dkHchXOgFd10tVasLXNtLnypG4ZwnKL+6+ekDKaJNpeCKsbhXZN9kuTYcjngkcJ6qlKDA/kXbJV/oDC+n3Exgz/dg7FUFCST9F4bU3Z1uRIawqh11vd2EoIzcQc9jHyFxqzu3zxQNe3sXr7nOxdAwfI7o8IANSCiaHIjrjakCiaIB8oC5ytZOig+jjgXSuGj49KGB9UuHrlskEChIGLGcSNRdWE6YO4GG2rdajLv042pYxHhvRVNFn4Olv6LaMDH1tQVEzeYSR7rvyhn+AX2ze/Cc/N9glu0mefQgTPmAiMOK9xjVCFKR0rJPbeNd1inrXinJxdFPQoi6urN8blbvlDNYcWQqyTy99WpQm6FrT2pu+h1mfhtjotD2slz5LQqkG7guEEfzxAJ4XEwosZhjjV8KPhUk+qN7PGtFJaqoxt2BVcRfcXPdiVFp47pjQg43Z8RWJny+Yn4LdFgs6n045HqIIskV3LbvM0M2Ct6cXWiRRARcfKBNSqfAG8bVGtQH6EnoszcXffvg+4/9uUfswR2IlyZXu/5Pk21pa9FxslfsfogAg9Br2jndzaaNZTOYrsxhmeMpPWsOQGipiGgnK4ZogM+odaRevg==
+                password: AgBBtSPkUfkf9Bfzr57p7u5HZVj74FeJtT/dk+ceecOmzTncyd2pUrapaKsviTmnypsYF5B1/DJs/NPJidioI7AlLtYmZoHJSRgqu6b0TWjBQKVqCq/a0egcvLlVVgz/5QBueBEAaBP9mKgg6GGvuN+TTcHQDT0dIGXiVQwBopTBpydGbX5jbGOE6S5GBtd+So2NoLu+/RMXkElh03x/JLYjjmUUuARGXVs8D5OnYZVcLiEzCd4uSUupLrfGP7xVOdnZRSp5bIqL8D8pMaDuPS+ZA0eLSpuMoXpxD8w6esrUVegkIpMnLJBUrzz3aFnBTFGunoL9cBiwbU5CGdU8GxOo6MxJ5HhE7d50/WRJOvht/8qGsGMaZkcOn6Ogqs83dgsGFMinShiEzIV0Mu7HozQcAD7yhe+tI1DBkXQITJLZ+HWU30UVgAjKyvonUOFMYQrP62RdFXr0cjuCTqdDUvTFkXz4LI3k2SBlh0bq8lrGUNrIQ27/kHsbUClZqYmhJgQzDwXS+ONX2FsXosFZBi14qVexV69emK6gnwhL+zXi77ufRUgh+ZwNt0chg8gtqLm6QXZYqpawVUOEzK1pYPGX1L9Hv4C35mauNGeZKNjM2QP+aAo+WHvxvlYkIFtXCJk6mKsJdnyrwjkvODk1yoWhXO95+MXCSekuSzZX3wQDErDjYHEbVzDK8FLkfxrzF7CoZAdKRkFNCJtMVLSPdDbusEZ9zbRKs1XEiN4fSdWE9I24Q4Z/k0KApUJBKo1diK4=
+              template:
+                metadata:
+                  name: agent-pg-creds
+                  namespace: "{{ .Release.Namespace }}"
+                type: kubernetes.io/basic-auth
+          - apiVersion: postgresql.cnpg.io/v1
+            kind: Cluster
+            metadata:
+              name: agent-pg
+              namespace: "{{ .Release.Namespace }}"
+            spec:
+              instances: 3
+              imageName: ghcr.io/cloudnative-pg/postgresql:18.3-system-trixie
+              storage:
+                size: 4Gi
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 256Mi
+                limits:
+                  memory: 512Mi
+              bootstrap:
+                initdb:
+                  database: aegra
+                  owner: aegra
+                  secret:
+                    name: agent-pg-creds
+                  # pgvector is not a trusted extension, so the owner cannot
+                  # create it later.
+                  postInitApplicationSQL:
+                    - CREATE EXTENSION IF NOT EXISTS vector
+              topologySpreadConstraints:
+                - maxSkew: 1
+                  topologyKey: kubernetes.io/hostname
+                  whenUnsatisfiable: DoNotSchedule
+                  labelSelector:
+                    matchLabels:
+                      cnpg.io/cluster: agent-pg
+              failoverDelay: 30
+              postgresql:
+                # A commit waits for one replica, so a failover does not lose
+                # an approved workflow step.
+                synchronous:
+                  method: any
+                  number: 1
+                  dataDurability: required
+                # Same values as litellm-pg: the CNPG defaults cause false
+                # failovers on short network blips and a too small WAL window.
+                parameters:
+                  wal_sender_timeout: 60s
+                  wal_receiver_timeout: 60s
+                  wal_keep_size: 2048MB
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: agent
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
