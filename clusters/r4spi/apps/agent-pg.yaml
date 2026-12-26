@@ -58,6 +58,111 @@ spec:
                   # create it later.
                   postInitApplicationSQL:
                     - CREATE EXTENSION IF NOT EXISTS vector
+              postgresql:
+                parameters:
+                  # Fewer bytes to write to disk and to archive.
+                  wal_compression: zstd
+              plugins:
+                - name: barman-cloud.cloudnative-pg.io
+                  isWALArchiver: true
+                  parameters:
+                    barmanObjectName: agent-pg-backup
+
+          # Daily backups and WAL in a bucket outside the cluster.
+          - apiVersion: bitnami.com/v1alpha1
+            kind: SealedSecret
+            metadata:
+              name: agent-pg-backup
+              namespace: "{{ .Release.Namespace }}"
+              annotations:
+                argocd.argoproj.io/sync-wave: "-1"
+            spec:
+              encryptedData:
+                accessKeyId: AgCFVvhxchV91GV4/gUXn7W9XuCPw3bQcUtseP9iRQFVDEHHW0g+gHx9CJphbnlXO6E9h+YSu4jR5qrqcXyuFfGs3hfAuO8K8zaZRvcqAtj50ABLx2gFEvoNvIoI6KtfK7vDrRZszHrDRtUth6zd2EsAmHDTa4sqlaS2LEEaLI7FYS4zRccxlq78ZSs4rJ4+CL5gEyDPZ/XoIzf4cuNpoGqqUJTGkalbWTfM2SlNhzzeEUPAmezJ11m/BRtDmwQXuXYV00uUM5PxHZlNODhQPqUzWUfl/UIAa+Zw17XV84zX/lXniIEptHKHss9WKxAbcMf79txsW12ryqGCVftDr2P59P0YbJY6Q/IkbRvvN0IhhzUYAsOoZN6+++VLnWUAXIRl5H/hurhEQIcCJYj+3qAElpoO4uDDSM+ZnpSWAaNtzDfdmKq+FE3aqwLULVK1N1X20HdpVV60a1wAd/+hwyewu7Xx3yCqpfd0EXGxxJmXqZU8G//6uhz5EZ7mh6b0khQutU6esXot0Tl38jBhMFMUVathkraNmZou/bwck+w1JWZvjhZm2OiV2lg1Q3pIa9G/qujuI0ZlAr8g/JrfTsJW+AZ/QJ0CrLb1rxn5eqBCXo8wp6KfkWnO/nj2JqREs3rlhSXjWeDqP/P3y+QkZYGQ4rlOQ52CXuDTmjRbJJwL5zhaw/7b+cc6S5Wtod32O3sFcysIZ8kU7Wo4O7Wc7D3dlAE4qpYZoz4d
+                secretAccessKey: AgAbJnEr9SeABrikf/gGk/KFa2obvR0aK9i7Mp6zFOeuvwHvm5caFnAFo/WMa5zw/gTR1VNy5BOyf2ZP44AM8ZxJtkxQatESUok29dddf0R59kkvhyf93ISc4IjhLiiFqLc+4hmk0xD2+cAw5L6pdqjY5KiUpLp29lQuuISOgug3HJzWbNFajt1CEYfN9HKWslc0sPcGgWF5e7grvqoH7C4eXgLwTtPyJBb5WyGPdgbXy/GVTaiVIlUIYniWuBZZKGGrBy/Kq6Tikp88sfWrG0WeYkf7e1/jHhzYS30uq7O4+spKI0U2iEzJuUnmLh727cO+C+b48dzvzj04jibQ4O5dTAPK1cPi+wXTtO9U4QKY59H0Oheg9AyXzMYHDy6nRROW1hvcHgcLwSY0+3Q7TtD4Jr9ToBtQ/jCP6N6g7z3Wi1V/wmN4Nr3opNiWpQpkHUEA67N+wly1NoPRhOPrfXva7dGBc3FbWHh4fELbldlImpSdurPfSkl/wGfVzRLSVs/7Y/2X2Oq/MPLIQVQgVQmL9N61x8rCO04MurBFNMRcQTNsdjW0oeOmnC22/KrH9WoMvdHz2Ldk5HLerKXqUrH7k3NL/1ALSHzP0V0iiPjPT7UOmJIDkdpKnE+U/2era2DOFCrbUqfWHQXiUcNXBk1ejuJSs+1GAzaAJunkgDR62V44VIaUFwFTWMjwXO3jqEBPPMFWAZoRy+/PCKGjpLmTGJCvBUNJnawZblEhaxBD
+                endpoint: AgAGEHru2hhQO7dilBW/jTmQ0jcImCGu0GYNcGxb2SpXrG+2Vlae8Ubhubk5E+9kQ8yLCuGtMHYa6YyVUGRz+hrgWRT5WFs+03WSM/AE0gXTBfC3RgQsQB0BgJOK2Z8latTcnGKGCcRcsaHDWd3ufH+WaT3MZ6VVB6c14VsxRzIJN1xWr8Cx9kqaux8o3BH/ROEXq3wlhn9/vbH6KzjT32na+IzczOO8teX6BxP6YpXreOiysd9TRlgiWtjeXVPgGpXxZbrV6b5db9maH2q7KiyTEEABwsOa8+Krkoa3bHbaJboIZTwlsQ8G/XPMVH2T7unat7OteQn58KjHB7uXK283TNeP3Rt7D+u+WYQOs9uoeQfWGunPZ694dtIPc97Fuo6IIVSKswU46qeBtaNnqARaCyFCeWeZKpNreYwFnc47OFG5jtG52HiMmqMh7b11mxyEptwSZ1UvGipKKTwrgdLNI64XfLJ50TIlsLdUd/M2tuuMtwHIsL6WPMrYyUaEDCGcVYtQuJrGe13/tr9xORlyjVxrtTs1NAKExBv3zBkX2+NEYgEG76Ul1VeL7m1VFU1i4umB1Hg6E7W2OcflVoEfG5Zia7f8Wp2PhBueGOZclMOi4agUorHvDxdGXlZyJ7tUzmb+TzHrJwFoOjqSC6yGJ2iNL7rSiU/YnOS6Ifq70j810dKamzSF7PoiAnD5XT4zOacSn/bUjbEYM8vIEG8JWBHbQBQpyt31Gr12LB+/NTbqvOTmwQ==
+                region: AgCf++OQyjoPqTI0z4vsKVWliv9w5b9jgXiVfkk6nWK7zB1dckymxCnrTEb3gMq9NYVmfLj1fHLMJFwAzEwMJexlkzwFgXd+KlCWaVNTbDFZr9GoUyRv1DFwxdaNXi4iIT7OniVn8KKp+Jy0B80Dr/Nu6ptcCOVvLhlIO5//2bVmoDir0xUrnfk7za5RguVVjV4dMFBMNkG8Fgd5dnE2FGbFQQbxNj+RZoyja6zfzrvF6YzRzic/Cr6p91Ui3fmmQX4tPd0azCJVgpZcOWLQed/9a+IJXUc+3pZD29PP+7a+cJ79BKqO9itqZwpjkfM9Pq8f+q2ZDQuhqKaleatVIc3qEmWNgBlPJXsPKRuEd1iM3wyT5R5WQ8FIucD5iwpvWkntTJTyv7bXmliQtDGd6emRAArW5WBQYeBgyPu81wkN2hHZrGCg+/cQQFuX6/qBJGr5h4HF/3XZkjRQkmdrAzsPycVCyWIy6Ld6KLQXQoSvl+ucXpVoT7PUg5WGJ6nUAuS2mkJZPy2GCwLZ1psTKuLsg7kqDJ6K0f+f/u647PATOUQU7AHHw+clc7eGO7h5+EhBR/YApMvEe9NbWneOzZJEzvNmmIvP3V+2GsRBg+snZ/LOfDljozqQ69BAfn1wCvJhz7ZCE5sx1i3DCnyhsO9MHzDRthUt/RWIRSFarhUsR6BFe0G3ax+fHCa6SQo/Ib936TO49J1RzyFNZg==
+                sseCustomerKey: AgBx90AjTwoldOPtVxRA2RhDmrSdHzz8gQbd7uHXQgYAzMd4ugM4UycSUUFkMZVp4YurqVn3xWGvou2pkL03T/mnP70aWQsuJqM/QwcBAXVKnm+6AoELZxi6HcetYcxO0PFpzOJEDA/+vKVpgwMIS7RPnmuiL44Xm/XszQH1ekEQPLlrspx1liBHBq/M8AmUrRAWkFLY7dg7g9vUJ3E76nEFUtLq61TApSN1JrmIV/h1F6vOJEdyqLq7zHhui5oA5bzSlnRJCISRFstGhBUviAK1toZB7giGJamJNJKVcfHAU83sCmP/3V0ebutxIoS8DVF2UHBYi5NiDW49tvo0ZXpkgLAKTdS6KKvnHtV4w9b5dgodN9CrgC1sdVmu8SYaPaRx+lYpNSb8pWLghKo+e78dHcddwzZ7NzeJbYBMiTMjiIBehSyfvVZ+w/6oZxy2ymhH4L+7uha7Yqtd5obn/AxX8cihH4bn0OyvaLz6WxRtszqYzwFwcMd5l96RtnrRTPNiiHBRJ7qVC8vGDx0zrL2z+rOOrzqFHoK+TiDpjDcuIs/D9VaTXOiC979K+ngy6R+WNNH35I8o//MV8JL9he63Igvw76sjx3C+bcD+NmAGnHL9BbHYBpn/TtFiOT6okVpEAYJ1LTQVOqIvJLMTv7HJL1TrhYzEwszgO4MiEffknoODwJrHPcq6J6NzNCse4G+eLs7k7w3P0txQfimdQv4A/KOydctEFDKNHRhxttpL64oKLqgBVvMYvu9jzQ==
+              template:
+                metadata:
+                  name: agent-pg-backup
+                  namespace: "{{ .Release.Namespace }}"
+                type: Opaque
+
+          - apiVersion: barmancloud.cnpg.io/v1
+            kind: ObjectStore
+            metadata:
+              name: agent-pg-backup
+              annotations:
+                argocd.argoproj.io/sync-wave: "-1"
+            spec:
+              # Keep this shorter than the 30 day lifecycle rule of the bucket,
+              # which would otherwise remove files that a restore still needs.
+              retentionPolicy: 14d
+              configuration:
+                destinationPath: s3://r4spi-microk8s/postgres
+                s3Credentials:
+                  accessKeyId:
+                    name: agent-pg-backup
+                    key: accessKeyId
+                  secretAccessKey:
+                    name: agent-pg-backup
+                    key: secretAccessKey
+                  region:
+                    name: agent-pg-backup
+                    key: region
+                  # The provider does not store this key. Keep a copy outside the
+                  # cluster and never change it for this path, or the backups
+                  # cannot be read.
+                  sseCustomerKey:
+                    name: agent-pg-backup
+                    key: sseCustomerKey
+                data:
+                  compression: gzip
+                  jobs: 1
+                wal:
+                  # Most segments are nearly empty, so 16 MiB shrinks to about 20 KiB.
+                  compression: gzip
+              instanceSidecarConfiguration:
+                env:
+                  # ObjectStore can only take the endpoint in plain text, so the
+                  # S3 client reads it from here instead.
+                  - name: AWS_ENDPOINT_URL_S3
+                    valueFrom:
+                      secretKeyRef:
+                        name: agent-pg-backup
+                        key: endpoint
+                  # Newer S3 clients add checksums that not every S3 compatible service accepts.
+                  - name: AWS_REQUEST_CHECKSUM_CALCULATION
+                    value: when_required
+                  - name: AWS_RESPONSE_CHECKSUM_VALIDATION
+                    value: when_required
+                resources:
+                  requests:
+                    cpu: 10m
+                    memory: 64Mi
+                  limits:
+                    memory: 512Mi
+
+          - apiVersion: postgresql.cnpg.io/v1
+            kind: ScheduledBackup
+            metadata:
+              name: agent-pg
+              annotations:
+                # After the Cluster is healthy, because the first backup starts right away.
+                argocd.argoproj.io/sync-wave: "1"
+            spec:
+              # Seconds first, in UTC: every day at 02:35, which is 11:35 in
+              # Asia/Seoul. A restore replays all WAL since the last base
+              # backup, and that is slow on this storage.
+              schedule: "0 35 2 * * *"
+              immediate: true
+              backupOwnerReference: self
+              cluster:
+                name: agent-pg
+              method: plugin
+              pluginConfiguration:
+                name: barman-cloud.cloudnative-pg.io
   destination:
     server: https://kubernetes.default.svc
     namespace: agent
