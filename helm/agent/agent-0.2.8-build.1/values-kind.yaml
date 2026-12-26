@@ -1,0 +1,12 @@
+imagePullPolicy: Never
+api:
+  image: jyje-agent-api:kind
+aegra:
+  image: agent-replica-test-aegra:local
+  # Short leases for failure injection in a disposable cluster.
+  env:
+    HEARTBEAT_INTERVAL_SECONDS: "2"
+    LEASE_DURATION_SECONDS: "9"
+    REAPER_INTERVAL_SECONDS: "3"
+web:
+  enabled: false
