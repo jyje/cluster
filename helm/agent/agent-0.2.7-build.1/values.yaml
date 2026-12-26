@@ -1,0 +1,61 @@
+# Private development cluster. Only ClusterIP services are created.
+imagePullPolicy: IfNotPresent
+provider: fake
+api:
+  replicas: 2
+  image: ghcr.io/jyje/agent/api:073078217b20cd2d45eea8cd4220b306cf4edbfb
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+  # Optional Secret containing AGENT_USER_TOKENS or AGENT_API_TOKEN.
+  envSecret: ""
+aegra:
+  replicas: 2
+  image: ghcr.io/jyje/agent/aegra:073078217b20cd2d45eea8cd4220b306cf4edbfb
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+  env: {}
+  envSecret: ""
+
+# Local singletons for development only. To use external services, disable
+# both and set connectionSecret with DATABASE_URL and REDIS_URL keys.
+connectionSecret: ""
+local:
+  enabled: true
+  postgres:
+    image: pgvector/pgvector:pg18
+    storage: 2Gi
+  redis:
+    image: redis:7-alpine
+    storage: 1Gi
+
+# External Langfuse v4. Point both endpoints at the same project. The Secret
+# contains LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY and LANGFUSE_GATEWAY_KEY.
+langfuse:
+  enabled: false
+  webUrl: ""
+  gatewayUrl: ""
+  projectId: ""
+  existingSecret: ""
+  model: ""
+  # OpenAI-compatible Gateway API. The model ID includes the connection name.
+  api: chat-completions
+
+# Persistent queue for FastAPI and Aegra traces sent to Langfuse.
+otel:
+  enabled: false
+  image: otel/opentelemetry-collector-contrib:0.153.0
+  replicas: 2
+  storage: 2Gi
+  storageClassName: ""
+  queueSize: 10000
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+
+production: false
+imagePullSecrets: []
+web:
+  enabled: true
+  replicas: 2
+  image: ghcr.io/jyje/agent/next:073078217b20cd2d45eea8cd4220b306cf4edbfb
+  resources:
+    requests: {cpu: 100m, memory: 192Mi}

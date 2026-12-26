@@ -1,0 +1,130 @@
+{{- if .Values.otel.enabled }}
+{{- if not .Values.langfuse.enabled }}{{ fail "otel.enabled requires langfuse.enabled" }}{{ end }}
+{{- $name := printf "%s-otel" .Release.Name }}
+{{- $selector := include "agent.selector" (dict "root" . "component" "otel") }}
+{{- $lf := .Values.langfuse }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+data:
+  config.yaml: |
+    extensions:
+      health_check:
+        endpoint: 0.0.0.0:13133
+      file_storage:
+        directory: /var/lib/otel
+        fsync: true
+        compaction:
+          on_start: true
+          directory: /var/lib/otel
+    receivers:
+      otlp:
+        protocols:
+          http:
+            endpoint: 0.0.0.0:4318
+    exporters:
+      otlphttp/langfuse:
+        traces_endpoint: {{ printf "%s/api/public/otel/v1/traces" (trimSuffix "/" $lf.webUrl) | quote }}
+        headers:
+          Authorization: "Bearer ${env:LANGFUSE_SECRET_KEY}"
+          langfuse-project-id: {{ $lf.projectId | quote }}
+          x-langfuse-ingestion-version: "4"
+        sending_queue:
+          storage: file_storage
+          queue_size: {{ .Values.otel.queueSize }}
+          num_consumers: 1
+        retry_on_failure:
+          initial_interval: 2s
+          max_interval: 15s
+          max_elapsed_time: 0s
+    service:
+      extensions: [health_check, file_storage]
+      pipelines:
+        traces:
+          receivers: [otlp]
+          exporters: [otlphttp/langfuse]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  selector: {{ $selector | nindent 4 }}
+  ports:
+    - {name: otlp-http, port: 4318}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+spec:
+  serviceName: {{ $name }}
+  replicas: {{ .Values.otel.replicas }}
+  selector:
+    matchLabels: {{ $selector | nindent 6 }}
+  template:
+    metadata:
+      labels: {{ $selector | nindent 8 }}
+      annotations:
+        checksum/config: {{ list .Values.otel $lf | toJson | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {{ $selector | nindent 14 }}
+      containers:
+        - name: collector
+          image: {{ .Values.otel.image | quote }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          args: [--config=/etc/otel/config.yaml]
+          resources: {{ .Values.otel.resources | toYaml | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          env:
+            - name: LANGFUSE_SECRET_KEY
+              valueFrom:
+                secretKeyRef: {name: {{ $lf.existingSecret }}, key: LANGFUSE_SECRET_KEY}
+          ports:
+            - {name: otlp-http, containerPort: 4318}
+          readinessProbe:
+            httpGet: {path: /, port: 13133}
+          volumeMounts:
+            - {name: config, mountPath: /etc/otel, readOnly: true}
+            - {name: queue, mountPath: /var/lib/otel}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ $name }}
+  volumeClaimTemplates:
+    - metadata:
+        name: queue
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.otel.storageClassName }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.otel.storage }}
+{{- if gt (int .Values.otel.replicas) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {{ $selector | nindent 6 }}
+{{- end }}
+{{- end }}

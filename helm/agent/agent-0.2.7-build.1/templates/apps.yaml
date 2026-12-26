@@ -1,0 +1,179 @@
+{{- $ports := dict "api" 8000 "aegra" 2026 }}
+{{- if .Values.web.enabled }}{{ $_ := set $ports "web" 3000 }}{{ end }}
+{{- if and .Values.production (or .Values.local.enabled (not .Values.api.envSecret) (not .Values.web.enabled)) }}
+{{- fail "Production requires external stores, api.envSecret and web.enabled" }}
+{{- end }}
+{{- range $component, $port := $ports }}
+{{- $web := eq $component "web" }}
+{{- $health := ternary "/" "/health" $web }}
+{{- $selector := include "agent.selector" (dict "root" $ "component" $component) }}
+{{- $config := index $.Values $component }}
+{{- $name := printf "%s-%s" $.Release.Name $component }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  selector: {{ $selector | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ $port }}
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+spec:
+  replicas: {{ $config.replicas }}
+  strategy:
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {{ $selector | nindent 6 }}
+  template:
+    metadata:
+      labels: {{ $selector | nindent 8 }}
+    spec:
+      {{- with $.Values.imagePullSecrets }}
+      imagePullSecrets: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ ternary 1000 10001 $web }}
+        seccompProfile: {type: RuntimeDefault}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {{ $selector | nindent 14 }}
+      {{- if not $web }}
+      initContainers:
+        - name: prepare
+          image: {{ $config.image | quote }}
+          imagePullPolicy: {{ $.Values.imagePullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          command: ["python", "-c"]
+          {{- if eq $component "aegra" }}
+          workingDir: /app/apps/api/aegra
+          env:
+            - name: DATABASE_URL
+              {{- include "agent.database" $ | nindent 14 }}
+          args:
+            - |
+              import asyncio, os, time, psycopg
+              from aegra_api.core.migrations import run_migrations_async
+              for _ in range(60):
+                  try:
+                      db = psycopg.connect(os.environ["DATABASE_URL"], autocommit=True, connect_timeout=3)
+                      break
+                  except psycopg.OperationalError:
+                      time.sleep(2)
+              else:
+                  raise SystemExit("PostgreSQL did not become ready")
+              with db:
+                  # A blocking advisory-lock query keeps a virtual transaction
+                  # open and can deadlock CREATE INDEX CONCURRENTLY in Alembic.
+                  for _ in range(90):
+                      locked, = db.execute("SELECT pg_try_advisory_lock(1904246038)").fetchone()
+                      if locked:
+                          break
+                      time.sleep(2)
+                  else:
+                      raise SystemExit("Migration lock did not become available")
+                  asyncio.run(run_migrations_async())
+          {{- else }}
+          args:
+            - |
+              import time, urllib.request
+              for _ in range(90):
+                  try:
+                      urllib.request.urlopen("http://{{ $.Release.Name }}-aegra:2026/health", timeout=2).close()
+                      break
+                  except OSError:
+                      time.sleep(2)
+              else:
+                  raise SystemExit("Aegra did not become ready")
+          {{- end }}
+      {{- end }}
+      containers:
+        - name: {{ $component }}
+          image: {{ $config.image | quote }}
+          imagePullPolicy: {{ $.Values.imagePullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          resources: {{ $config.resources | toYaml | nindent 12 }}
+          ports:
+            - {name: http, containerPort: {{ $port }}}
+          {{- if $web }}
+          env:
+            - {name: AGENT_API_URL, value: "http://{{ $.Release.Name }}-api:8000"}
+          {{- else }}
+          {{- with $config.envSecret }}
+          envFrom:
+            - secretRef:
+                name: {{ . | quote }}
+          {{- end }}
+          {{- if eq $component "aegra" }}
+          workingDir: /app/apps/api/aegra
+          command: ["uvicorn", "aegra_api.main:app", "--host", "0.0.0.0", "--port", "2026"]
+          env:
+            - {name: AUTH_TYPE, value: noop}
+            - {name: RUN_MIGRATIONS_ON_STARTUP, value: "false"}
+            - {name: REDIS_BROKER_ENABLED, value: "true"}
+            - name: DATABASE_URL
+              {{- include "agent.database" $ | nindent 14 }}
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef: {name: {{ include "agent.secret" $ }}, key: REDIS_URL}
+            {{- range $key, $value := $config.env }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+          {{- else }}
+          env:
+            {{- if $.Values.production }}
+            - {name: AGENT_REQUIRE_AUTH, value: "1"}
+            {{- end }}
+            - {name: AGENT_EXECUTION_MODE, value: remote}
+            - {name: AGENT_AEGRA_RECOVERY, value: "1"}
+            - {name: AEGRA_URL, value: "http://{{ $.Release.Name }}-aegra:2026"}
+            - name: AGENT_RUN_DATABASE_URL
+              {{- include "agent.database" $ | nindent 14 }}
+          {{- end }}
+          {{- if $.Values.langfuse.enabled }}
+            {{- include "agent.langfuse" (dict "root" $ "component" $component) | nindent 12 }}
+          {{- else }}
+            - {name: LLM_PROVIDER, value: {{ $.Values.provider | quote }}}
+          {{- end }}
+          {{- end }}
+          startupProbe:
+            httpGet: {path: {{ $health }}, port: http}
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: {{ $health }}, port: http}
+            periodSeconds: 3
+            timeoutSeconds: 2
+          livenessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 10
+{{- if gt (int $config.replicas) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {{ $selector | nindent 6 }}
+{{- end }}
+{{- end }}
