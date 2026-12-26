@@ -33,6 +33,12 @@ spec:
                   memory: 128Mi
                 limits:
                   memory: 512Mi
+              postgresql:
+                parameters:
+                  # Only for this throwaway copy. The operator gives up when one
+                  # status query is slow during WAL replay, and flushing every
+                  # file to the shared disk makes that likely.
+                  fsync: "off"
               bootstrap:
                 recovery:
                   source: agent-pg
