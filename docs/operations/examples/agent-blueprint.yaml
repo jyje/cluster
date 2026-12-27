@@ -1,0 +1,48 @@
+# Sign-in for the Agent Workbench. The live copy is the sealed blueprint
+# authentik-agent-oidc in clusters/r4spi/apps/authentik.yaml. It is this file
+# with the real client secret. See docs/operations/agent-sso.md.
+version: 1
+metadata:
+  name: Agent Workbench
+entries:
+  - model: authentik_providers_oauth2.oauth2provider
+    id: agent-provider
+    identifiers:
+      name: Agent Workbench
+    attrs:
+      client_type: confidential
+      client_id: agent
+      client_secret: REPLACE_WITH_CLIENT_SECRET
+      # A provider made from a blueprint allows no grant types by default.
+      grant_types:
+        - authorization_code
+      # Without a signing key authentik signs with the client secret (HS256),
+      # and the Workbench refuses that.
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      issuer_mode: per_provider
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      redirect_uris:
+        - matching_mode: strict
+          url: https://agent.app.jyje.online/api/auth/oidc/callback
+      property_mappings:
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-openid]]
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-profile]]
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-email]]
+
+  - model: authentik_core.application
+    id: agent-app
+    identifiers:
+      slug: agent
+    attrs:
+      name: Agent Workbench
+      provider: !KeyOf agent-provider
+      meta_launch_url: https://agent.app.jyje.online
+
+  # Admits AuthentikAdmin and, through the group hierarchy, ClusterAdmin.
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf agent-app
+      order: 0
+    attrs:
+      group: !Find [authentik_core.group, [name, AuthentikAdmin]]

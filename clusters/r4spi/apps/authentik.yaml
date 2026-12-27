@@ -34,6 +34,7 @@ spec:
             - authentik-litellm-oidc
             - authentik-grafana-oidc
             - authentik-argo-workflows-oidc
+            - authentik-agent-oidc
           # RBAC group hierarchy — no credentials involved, so a plain
           # ConfigMap (not a SealedSecret) is the right home for it.
           configMaps:
@@ -469,6 +470,24 @@ spec:
               template:
                 metadata:
                   name: authentik-grafana-oidc
+                type: Opaque
+
+          # Sign-in for the Agent Workbench. Its API needs a client secret (a
+          # confidential client), so the blueprint is sealed with the secret
+          # inside it. The same secret is sealed again in agent-auth in the
+          # agent-secrets Application. The application is bound to
+          # AuthentikAdmin (and ClusterAdmin through the group hierarchy) only.
+          # Readable copy: docs/operations/examples/agent-blueprint.yaml.
+          - apiVersion: bitnami.com/v1alpha1
+            kind: SealedSecret
+            metadata:
+              name: authentik-agent-oidc
+            spec:
+              encryptedData:
+                agent-oidc.yaml: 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
+              template:
+                metadata:
+                  name: authentik-agent-oidc
                 type: Opaque
 
           # The owner account blueprint: matched by email, promoted to
