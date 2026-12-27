@@ -169,6 +169,8 @@ spec:
                 - {group: bitnami.com, kind: SealedSecret}
                 - {group: networking.k8s.io, kind: Ingress}
                 - {group: postgresql.cnpg.io, kind: Cluster}
+                - {group: postgresql.cnpg.io, kind: ScheduledBackup}
+                - {group: barmancloud.cnpg.io, kind: ObjectStore}
               roles:
                 - name: hana-observer
                   description: Read-only access for Hana to AI Applications
