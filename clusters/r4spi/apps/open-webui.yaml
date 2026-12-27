@@ -202,6 +202,107 @@ spec:
                   wal_sender_timeout: 60s
                   wal_receiver_timeout: 60s
                   wal_keep_size: 2048MB
+                  # Fewer bytes to write to disk and to archive.
+                  wal_compression: zstd
+              plugins:
+                - name: barman-cloud.cloudnative-pg.io
+                  isWALArchiver: true
+                  parameters:
+                    barmanObjectName: open-webui-pg-backup
+
+          # Backups of open-webui-pg to a bucket outside the cluster.
+          - apiVersion: bitnami.com/v1alpha1
+            kind: SealedSecret
+            metadata:
+              name: open-webui-pg-backup
+              annotations:
+                argocd.argoproj.io/sync-wave: "-1"
+            spec:
+              encryptedData:
+                accessKeyId: AgC7BEnue3BdSnqel54zKWNTAbC+78ux1dxOdu3nnrPFYBtkS59oPsQSJHgJcJeLnapp3tBXebSjIpBCRKZEfw1liBULf6ATNOjeki53LpH8WIGoDCCh7UeNTT+cMvftjwDZ2GfI0vuleVcMMseLrUJvnKm/BIFJ8gI4rx7AZAsGEvIukKIl22rBBW8YW2RbeHA+PYeO1fB9UTfSFOK4196vnPi0YRvDk5M8CB/dGUIhYl4HLWWD7mz6THfBcw1xsZb+AVxeBK28vdk4fSUn5BBtlo1ExxZWtF2OA1WI5ouOUhSCLnYsdj+4kof99sOkQD5dv0sj58jnNhjbEjWaPJ4Pnhhca3AkV75E3H4UdQMRDIAIsGhpOnvKm0i0sYVg0v3aMVvB75nvazN8l4QI+4X9WK2f4K1izZotEOupVGw2rYYwoRGFtC9BOOY47x2Zezh7OtagfH6nxuFgIm+RjZEOjiDC4DVa7VRYyO20ZtebJ1LUVAoUnzqmGFPxo7LRUn/tzqSKYQxtEj6/sz+LrCWIuZKCzP0EW5kEaRLUsANQFTA0EA2l1UObHFfnh0BFt+BU4gUvNS+6PDaua5E1Sg9V0ILrsp8oGky3xoasjmwqKW0fYXX9kFW8K2CeEwZxsX2HD6YsHTYyMCO48S6DTVh4iBzPjalFNFpsGq7mwOTTEwBjRZSemze88eM+PUqaC7vUpz4KSv0Gem+gvraQYZkhBjU6Mf5qSBCd
+                secretAccessKey: AgA6I/4kvrKW0QBlOBOa8hB/sz5GfERl+FoPrEpg9klnqUxWRdh0CtN6LEWS+NEQY1oF3zz2A+QhuFyenOWRTrj87w4ABtx6lqAVX1Lyl0tQ1eBGB/YqGQQKWH6AxWH3Oc4D7A9mVvLT+s4M6gRa5ict6GKcjCD+nBwzbM45hQMRLCP90Uj+VwmACTVVIGL089xgzTM5kVOHkcnRANX49RUiZhNRGp98ji25tuFUh91JmRXmupII3ACXmhIiBUnz8ud9Vk7TN4pW7oJK8mvojxnBOeQwyRNMJo7C7M8Q8iARV5rpGQY8GlANG10A5f6oPQv1/WRIl2XZ4ubqIi+msKUsWtpOWzrYHE8APon5cd5lBU+05EUk71w1wCX0csjx8jAGa5YlUZDyxRWiTitPgW+7F5T/4gtnLSa5QIiTBbxno09sIrSOErfqjqHmmJqpx2NBkMuRkWUO9m1kZ37G91QEZI7js04DtV1ZDbiibDpP8acfLzpokB9qGQ7Wi0JipFBZzNdTwmtczoqI9j39ESims1W2UXCzgfKfHzMgGd+KsX3HuT8TnB45geaikLKElEv9uuLlvevbEygLWmMVZEVzJzTHHxrAZKrXjZYz6cYZyqFFMwR5d/rNS0tM5pVkDXraaEapRobLLZtlzwCmvN9jq8aHkR07+lT/DRLJErDKsQUSMhtjL/0p0sgTqyrq6eibbK6oznto52sehSuLHR/Qvx9ygoA8nwsdLutyHb42
+                endpoint: AgCUPvSyxPkT/RDEgXba4+2GVD3Re8vcK8DSsRR3Tupw7mlokynzwvlj7/sxT/83aNxfRYOOTNX5SI4ydUf6cnnKDXS/EsID4UOm0Eo3CtngAJe4vS2Tf9k6EFNra2IEZniwqI0MvsLudSQN1h8yigrPrMfgeXn6p61GyjubPIgdm17/9h5f5ka4J9VTn0RIsM/dCzwwvrdH/WAV0Xz7ymUH6jKpA1WEHzesjTi4bEKAeizYQ0yQL2QbKJPvf47XzD2HvbILvgIAIHZWtmlF/ca3aBUpxStAUXjZr/nL3dU2z0SHTOAgX5GHVUBndzuopBrkA5zVHC1pdH6BQybYGUQ9PSw7Zaf+TwVUdoznn5Q5y6mAA1Y1nvJK/vNVVbvjo/tLrrXKPa6sDNVyuE0GZr/VGvaEoFgN1hcVPZU7ivbVzFvNTp62JXBqqEFUu6BumdlS5Y19ObWZplhCNYTpKTq/uQuwxQEhihhlQ0f3V3bc0ON1weRZ5L00ixSHM2abvPodE+QFJyuIZtgNRV4u7gBoyeNK3Uh/z98rZWG+h5fSM5a3hCBR1L8+pu9cQr9M9KXIzTTB4jUFDcVxUXX8sF4hieKjGAQcmllRG5+gRLV+0FbzvFSXzOROjinjfxMBVv7WjrsoxkAp6uHToOyX/DKG6+e9InEvs3xsPdBt4y9MZP2U1squgkCqpqE1amDwbrW3Q7yRlaRP/fhaDvMBlfRBLzVvuopI7Smxaw3Gf44sIFKpWsE0iw==
+                region: AgCVWwYL3cnbl4DeisfnGEc/DLagAGiVUNtDq+bhbjlK09tO1f98hjJOgAh90fCpIbNFOOMVCv6X9Gx5L8b01iJ096u6SppYLizUb22TUdmTCj7dzJvyc6IO1UtX0byT76PfkmRU3KDL/VZywpN/H8qSlZwyCd2ULg9t12kU4M/D6UFRC72gVPJxloYCf7Bg/SLE+9+vUUK7aIkWYgJH2m6ujTd9OmVKZqNRz9AGtEUa3sWCXFzJrSY3lXA9d7k/o+gbtOj1dKOe337Lhz5H9ztQk5Ca/jXHOc9Tj7Gq7lpbUUa3Hky2mOq7sJt/36WHeXwSYIg+m6Q9Balqs8PvthzIqi9HqxHrWgwj8XScYM99580BMpS+BbfVPBTzqGra84DKb9go17OXItzMUY7WL4BW0e7mta9fdijm80+obIBLgHHz9VvDuoT9fWJMNXfhDetq0JuDHiX9Tq56WWbJ1oatJ6Dbe6ZTKzBvaGJrhPoB33bOSaasyXM4QuGqc+YF1F7APappqHh5biPugz9KLA2hfPcUCjcidS6qAuEsIwShyE1kpQoArYYBZbb3c7qkT6MqkfvZR+5P04o7jQuE1cPbqnrMhQ3IazI6CcvedBudZvBwvIbmjY2TeTq/OdR67zdEPcvcFTvpnARUOp5aNcS/+J2O+6K+BnT99k+Hpk+mFX8jK3cDWNJEgmn6CMA5c4tIiEBY4ATHA0ZbzQ==
+                sseCustomerKey: AgAhkhauh7tDy7AVh+Grp+zf39nMw8d+e3oE/2X2gB2m1/EPpqd/fRQfL0Er4f8GscnPbFVLLVHGxbBIVRqzXYRsAWDNNT7ALDjmyI1VkN49UnpJrptf1g9PtN/oiYOeL7XKtfiTO1O1X8a+pSDVAd8KQYBjchmEodyk8Ggep4yaWomfZmaKLPfXINbWyCRykoalMbse8hq9EYhPiUfzxg7Lc7wIKxhvcFhPl8FIQXlQD0Tb6AVRvS6I5SoatfRXsHMRF+jkmjDlOncad11uJSWhVOWRlwYHgPAUgIltC+ShtJQnxykwBlYaYZ4uSzVcQ6c5Do2puUCTnxFj+P4q2Abxgac8a1eNzVdhJDBPUvbQ62fN7ns9JbFPw7UD/keivS2ok5Ndo43F6Rfi7VZBFo1FjiOtojKghU19TYqrMqFjuytsJWebG6Yl7R5Ei4ey6+V1gBrd2tHZ/MdA4UAy9oUn3UooeXoLByHCufP66094sV2hyLUtWDpVS64lFMcfteizPitFRhqZpRlUNbBten3MKlxZFG84SN5SKJBJp7BUAdngCcpBEHzsWTOPK5IB2qzotVKqLqV9YggdfmsUxLzpQ43Z+OcfozXqMlapPz6nRViasU7ZnwGWS3CsKe8tfGkY1waZTtV4jfAKh8Yx7eHuEz11dMRNIsOaa26PzZrS9rvkPaH8s4sF5VzEuz6pvqF8eSYwW4FFggYzk0P3930Q/QDb0Cd2YLn/tlajiQvH1v9cjBtF4O0dKfGChQ==
+              template:
+                metadata:
+                  name: open-webui-pg-backup
+                type: Opaque
+
+          - apiVersion: barmancloud.cnpg.io/v1
+            kind: ObjectStore
+            metadata:
+              name: open-webui-pg-backup
+              annotations:
+                argocd.argoproj.io/sync-wave: "-1"
+            spec:
+              # Keep this shorter than the 30 day lifecycle rule of the bucket,
+              # which would otherwise remove files that a restore still needs.
+              retentionPolicy: 14d
+              configuration:
+                destinationPath: s3://r4spi-microk8s/postgres
+                s3Credentials:
+                  accessKeyId:
+                    name: open-webui-pg-backup
+                    key: accessKeyId
+                  secretAccessKey:
+                    name: open-webui-pg-backup
+                    key: secretAccessKey
+                  region:
+                    name: open-webui-pg-backup
+                    key: region
+                  # The provider does not store this key. Keep a copy outside the
+                  # cluster and never change it for this path, or the backups
+                  # cannot be read.
+                  sseCustomerKey:
+                    name: open-webui-pg-backup
+                    key: sseCustomerKey
+                data:
+                  compression: gzip
+                  jobs: 1
+                wal:
+                  # Most segments are nearly empty, so 16 MiB shrinks to about 20 KiB.
+                  compression: gzip
+              instanceSidecarConfiguration:
+                env:
+                  # ObjectStore can only take the endpoint in plain text, so the
+                  # S3 client reads it from here instead.
+                  - name: AWS_ENDPOINT_URL_S3
+                    valueFrom:
+                      secretKeyRef:
+                        name: open-webui-pg-backup
+                        key: endpoint
+                  # Newer S3 clients add checksums that not every S3 compatible service accepts.
+                  - name: AWS_REQUEST_CHECKSUM_CALCULATION
+                    value: when_required
+                  - name: AWS_RESPONSE_CHECKSUM_VALIDATION
+                    value: when_required
+                resources:
+                  requests:
+                    cpu: 10m
+                    memory: 64Mi
+                  limits:
+                    memory: 512Mi
+
+          - apiVersion: postgresql.cnpg.io/v1
+            kind: ScheduledBackup
+            metadata:
+              name: open-webui-pg
+              annotations:
+                # After the Cluster is healthy, because the first backup starts right away.
+                argocd.argoproj.io/sync-wave: "1"
+            spec:
+              # Seconds first, in UTC: every day at 01:35, which is 10:35 in Asia/Seoul.
+              # A restore replays all WAL since the last base backup, and that is
+              # slow on this storage, so keep the interval short.
+              schedule: "0 35 1 * * *"
+              immediate: true
+              backupOwnerReference: self
+              cluster:
+                name: open-webui-pg
+              method: plugin
+              pluginConfiguration:
+                name: barman-cloud.cloudnative-pg.io
   destination:
     namespace: ollama-system
     server: 'https://kubernetes.default.svc'
