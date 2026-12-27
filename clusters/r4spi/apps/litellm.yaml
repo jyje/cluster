@@ -696,6 +696,111 @@ spec:
                   wal_sender_timeout: 60s
                   wal_receiver_timeout: 60s
                   wal_keep_size: 2048MB
+                  # Fewer bytes to write to disk and to archive.
+                  wal_compression: zstd
+              # LiteLLM keeps its connections open, so waiting for them to close
+              # only makes a restart of the primary longer. 0 is also the operator
+              # default since 1.31, but this cluster still has the old 180 seconds.
+              smartShutdownTimeout: 0
+              plugins:
+                - name: barman-cloud.cloudnative-pg.io
+                  isWALArchiver: true
+                  parameters:
+                    barmanObjectName: litellm-pg-backup
+
+          # Backups of litellm-pg to a bucket outside the cluster.
+          - apiVersion: bitnami.com/v1alpha1
+            kind: SealedSecret
+            metadata:
+              name: litellm-pg-backup
+              annotations:
+                argocd.argoproj.io/sync-wave: "-1"
+            spec:
+              encryptedData:
+                accessKeyId: AgAiShmW4WNMVLMwZczLOu1J3nBlDU2OCdLiAcyp7o1EK2HEP/yAIU5uGS3FgCrwKsuaMErtpM+GR1msT29wK3ys8EenixXBSI60WHFfB4+Sfoa1KyBoG8+SxoKzDlF3xTVakuhxaqvMvo+1yHIAupng7YyYKoHggVpO9wNp8hHri5qqVh9T7BfGBYiQRTmV+Y3nSEbrcPApoXR06I7gnxEXSb4tUv1oW+CEPWMNkfuCi4oe7FhE9hxv/a4xiVUkTzcJtBka0vm5gb4dRyxRqmdEeBVMdywaJbrxvToxcG2rC0wRZ1hrV10j26hSxAKqBVvR7B3TSd0OOQD1VeF7aEjKsNk/VTM+hQGf89aKswmUOv3hFOKcxdCuzWm6E18oKuUDR02KO1rrsHX+eOgCzA7hfpH2eTmNre4QFcm2ge8hjg4N0lVrDebN4I43qAnUgEYy6L7qMDiCeGCrJ2FKX1yXVdm0yklfWF6FE91onJpiElcf/WSl+DGz4Ef4vhBzClro36KfQgniY2m1rBJFefBxhYkIMbmC3z8PnYjprvZJ3gKfev2KYEDJiF6maESZVjw7OztgOFbFEzT0gRa0g4Cfl/nnszh80U4Zr3N93JPPxpXW1TzKsAVq4a1du7ukgp8zqLR8LuQwC7S21QHQj9IZVbzmGxMSOAT1qv/YecIibPBik7/TlBYDlgrgAWwVwZKBVG0Muuy+wZLyKRaoai3oxOrA4iqJsl0k
+                secretAccessKey: AgALHgfaBqxsI4RH2XPqVonZanE89vE8TawYuS+qMqHWl75jkUApumg+728R7nJd9ZYO7qRZTGXeyKlKSfU+jW5SQfzJKWrAJhA4C+4c/UyoHd7GLK0OLR8WkLo9ILS6uF06BKJ3XvSir12cZ+bQrHu9XlpTGTFz+8r6NyQZLfeDxONjQvNCMfraEdduh/WSf2Mub3QLVRQA7RLPuagug+bwk7IIS/aZ7KZaXVXhkJvyS9NiEhR1/nre4yO4qkqf94P5oGYMn6hylc8dgpPtLkPur2iRGAHxXqLK0p2OGXFoR8O6AetrFaE0Z62ray26QbAqYd1uPZJCcYT5gFKOG/4ZpRyn6F2KsPZ7pr40pHDo0IyKNfko8yfzDDVI8WalKOtg7f+jFUO9WTWIlLJsbt5Eyvj9scpixj9vc3LS0LPNEnR83Yai76CEv5ukMP22gmKCjoIBCwEwEqjURTNCuUCXbITjktAKwnMtc/my1bIQb9no7dbzzaAiyQH6HV/Do5LlQ5S38CppJOwPersSDHhvQvEVDGycPgiOXfN32/CSjDiwxwqvhrrSFneQ3BeEETfe4QBnDsmQhY/2KOp1xqrpd8AFjiKuGcE7QhM0D+wuxXCBrjKHc4xtFuNjB6quJbPaaQ9BaW9e1Jnfh8ngithUf7Mbc0wBKO1Si1xdtZkWbH5QFES9u0AuRYTa0buLFqPtK2j6P/4+8sIviVCaOC/+VZ5ixbf+2QjfliOGvz88
+                endpoint: AgC4nBZ8rXfSMFsk+3MVZMsVTAopnZFTHw4B/K6eaD0whYK7mN8O6zts2Avsa6P09att8mBBoVSBjzFg/e7AGOWVN7p68+kspTMkAmGEW29o4IdyxahemtDJVz7sQbRc1sh31wNZxxPut9Jpv583nDXKt3VEzs2aVRdRG7VzcnCPHNCV2xpYhJ/N2yUIp0AgcXSX7BchWF72lWEAajp0QG3o7O8qzUanNHQUagQn5xiBZY+oVllrc5MS7tvtHNzBDAZ0SIIRtTQABNkKuwYieMXoeGrtYS07XTL4NBGV3lu+C9Q0xoVqPk0VKlIUZP0WZ8IHXJak8BQFycYvykqz10+FcCEJOufEIdEkd/Ej2Pvi/jPWY0MkgZUrQFBwx2WBV5hIYKcwIIySZpbmcONcT6JpuQBiq44cwGUAPLtMpFaIXb3hbn+zTaVzSJjyhe0DSKzDNbJ7o87/LRfu9fMt0m0+wa+hbjfudHdgANRvdZJ7hC/BQrpPMWOtVQu3fEbgNq7cioIxlHJigCOpY1fb2SSOxbgPqQQl4Roo/wby1N/zKO0UGjDU+AidhFzY7jAyQUIwIdYpJ29TBbT8/7NyZ8ASO3rtDYyfcZ9xrcaAgUz/sg8Lp3kkQzqyT+MArJ2BRqze3xBtXM16qkbxl6ax8PH5rqZfgn79yLikerBkLCX7OAq5g8KFScD1crFX9iokzvSo0CRnRavKcc38NY5s3D9vDf4L3Y59JlMBCj46BHQ3ka6DtynJ/g==
+                region: AgCKFC7gewbAyqyyTpf9lLuKQxwiIiwpvWhOP+AD6+2wipLmlfeSirVNm971SeaTreCED48K3QsBR0KgIbB/sUpNlLCZkAUmPNboJGYtGkISoTBXUEvFegTb9ahyya/IfWeF/S6I6mRdKCU1HFWGdMwUTZ2X/dQMVw/gJ7RFiwui1GSI+Zh8hCrEFPlkgwSawR1QBLBpCsEMNudhhViIpLNINQKcWXejJTeKizM0vAwx+ShGMjGwO8dX5QyfGD48CrASJiYqV1PeuObzCAclO0ZTFRXqm1/nSj6KJHJvVMEJdKG2r9SX/Ha05rGQVoqNUrdTw7pq4HPpjNJkFUj9OZNkN51bjK3tQYqPbgFrjmbeOUKFEFsAACId1uSOp25n0cBZDa8WYS2klwhS1ycQYVb1GkoFEshUSrbZlTzSPb5vSWSCljptIAmQ63IIwMAGrC34B+3RisUiB4R0gvT1DaN800PUlgLc+Uz14rGED+C2n+FVi1CCHLAxKPoJn54wrTmux8G/Pz9Eo1ISxVesKaU/uGax0OaDJLJKwrNG+unKNSqdJ76CMa5InyF72j2PmBoCR/JPu+wXe3Y9j1tSszWpjeUFI0wYhIVlX5YIGIi4nRidcoNuz4F19UxqhahI8wQFih9v8IHTui/t2Uo/HAs7ZGsGt9we6Hkn/Oze32aVU8BUYondsPDb0n9RAMiskc6SazcEfiukOAlpwA==
+                sseCustomerKey: AgCqktI+nTSs8iZ07tgC7ZYEyYdz6FRuVi8r6ecW/nGFo2pwwxDSrDCS0FRVQP/yfi7rJb2m2aLKn2J2f9R+LV2LSxvjGF4IP8MFDcPTelQQ2tc5TzD7i2IRMM5KAxzUs1JSQZZAz2FKEj6VncXa/+553GA3DH1L9t4otEiO8jrX+xv3bX7oT2IdZGD9fqmPLRoyd2X8MwsFoP7ZWaG+76ghCnUI6EGFls6GWkBwFLmSSMzGEs34chNKPPlufoReVDgv+QQUgEX2JiZ6RQPs6SSdeDW7g8KgydJxqd80qufYyoPp0VF9UMfV+HijPRY5qv2JdDXLVkELmy4kDNXywNE9pWIzdmcHUsjWrve8XMOW8JtaPMP3JkSHnrBAOlJxNZSlhxNfRSlZWU9nKpWkD7fy0Zx5rsCOWNz01LSLygGfBX3XDcGOm7HYjpnDWvHBHB/8pumNPXcj8EmEWDc7qCzjhNxOtMpVfZmkbTbdI2k+Lzi7pHitv4TEYE5UzzH6eWKw3SjNFcHoJntDw45E8RUG3kvcFtwbgeiV4eOSJU+fSIKHguhxLyZ2roM0vXC70MHVlropu+x99LAusurGQhn1X6I7F0Q23weR1OK0QF9HjeAeP45opTzcLIlPERivsa8ng4O+r64ComQ8Lv4awpYYf+Oa9GClCM4ioDFI1g0QiVARMYVyhKJUpzMxG4GARmTcNBy9rH9jhdgEar0I8LeDlSfO7R+AwuoJJrmqZp6uvu3s3N9eBTWb2/vLSQ==
+              template:
+                metadata:
+                  name: litellm-pg-backup
+                type: Opaque
+
+          - apiVersion: barmancloud.cnpg.io/v1
+            kind: ObjectStore
+            metadata:
+              name: litellm-pg-backup
+              annotations:
+                argocd.argoproj.io/sync-wave: "-1"
+            spec:
+              # Keep this shorter than the 30 day lifecycle rule of the bucket,
+              # which would otherwise remove files that a restore still needs.
+              retentionPolicy: 14d
+              configuration:
+                destinationPath: s3://r4spi-microk8s/postgres
+                s3Credentials:
+                  accessKeyId:
+                    name: litellm-pg-backup
+                    key: accessKeyId
+                  secretAccessKey:
+                    name: litellm-pg-backup
+                    key: secretAccessKey
+                  region:
+                    name: litellm-pg-backup
+                    key: region
+                  # The provider does not store this key. Keep a copy outside the
+                  # cluster and never change it for this path, or the backups
+                  # cannot be read.
+                  sseCustomerKey:
+                    name: litellm-pg-backup
+                    key: sseCustomerKey
+                data:
+                  compression: gzip
+                  jobs: 1
+                wal:
+                  # Most segments are nearly empty, so 16 MiB shrinks to about 20 KiB.
+                  compression: gzip
+              instanceSidecarConfiguration:
+                env:
+                  # ObjectStore can only take the endpoint in plain text, so the
+                  # S3 client reads it from here instead.
+                  - name: AWS_ENDPOINT_URL_S3
+                    valueFrom:
+                      secretKeyRef:
+                        name: litellm-pg-backup
+                        key: endpoint
+                  # Newer S3 clients add checksums that not every S3 compatible service accepts.
+                  - name: AWS_REQUEST_CHECKSUM_CALCULATION
+                    value: when_required
+                  - name: AWS_RESPONSE_CHECKSUM_VALIDATION
+                    value: when_required
+                resources:
+                  requests:
+                    cpu: 10m
+                    memory: 64Mi
+                  limits:
+                    memory: 512Mi
+
+          - apiVersion: postgresql.cnpg.io/v1
+            kind: ScheduledBackup
+            metadata:
+              name: litellm-pg
+              annotations:
+                # After the Cluster is healthy, because the first backup starts right away.
+                argocd.argoproj.io/sync-wave: "1"
+            spec:
+              # Seconds first, in UTC: every day at 02:05, which is 11:05 in Asia/Seoul.
+              # A restore replays all WAL since the last base backup, and that is
+              # slow on this storage, so keep the interval short.
+              schedule: "0 5 2 * * *"
+              immediate: true
+              backupOwnerReference: self
+              cluster:
+                name: litellm-pg
+              method: plugin
+              pluginConfiguration:
+                name: barman-cloud.cloudnative-pg.io
   destination:
     namespace: ollama-system
     server: 'https://kubernetes.default.svc'
