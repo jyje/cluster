@@ -11,7 +11,7 @@ spec:
   source:
     repoURL: https://github.com/jyje/cluster
     targetRevision: main
-    path: helm/agent/agent-0.2.8-build.1
+    path: helm/agent/agent-0.2.10-build.1
     helm:
       valuesObject:
         # Same as values-production.yaml of the chart: external stores only,
@@ -23,6 +23,15 @@ spec:
         connectionSecret: agent-ha-connections
         # Scripted replies. No model provider key is stored on the server.
         provider: fake
+        # Sign-in through authentik, next to the access tokens. authentik decides
+        # who gets in, by group. Keep allowedUsers empty: authentik sends
+        # email_verified: false, so any entry would refuse everyone.
+        oidc:
+          enabled: true
+          issuer: https://authentik.app.jyje.online/application/o/agent/
+          clientId: agent
+          redirectUri: https://agent.app.jyje.online/api/auth/oidc/callback
+          label: authentik
         api:
           envSecret: agent-auth
           resources:
