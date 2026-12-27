@@ -1,0 +1,82 @@
+{{- if .Values.local.enabled }}
+{{- $name := include "agent.secret" . }}
+{{- $secret := lookup "v1" "Secret" .Release.Namespace $name }}
+{{- $password := randAlphaNum 40 }}
+{{- if $secret }}{{ $password = $secret.data.POSTGRES_PASSWORD | b64dec }}{{ end }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  POSTGRES_PASSWORD: {{ $password | quote }}
+  DATABASE_URL: "postgresql://aegra:{{ $password }}@{{ .Release.Name }}-postgres:5432/aegra"
+  REDIS_URL: "redis://{{ .Release.Name }}-redis:6379/0"
+{{- range $component, $port := dict "postgres" 5432 "redis" 6379 }}
+{{- $selector := include "agent.selector" (dict "root" $ "component" $component) }}
+{{- $config := index $.Values.local $component }}
+{{- $service := printf "%s-%s" $.Release.Name $component }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $service }}
+spec:
+  clusterIP: None
+  selector: {{ $selector | nindent 4 }}
+  ports:
+    - port: {{ $port }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $service }}
+spec:
+  serviceName: {{ $service }}
+  replicas: 1
+  selector:
+    matchLabels: {{ $selector | nindent 6 }}
+  template:
+    metadata:
+      labels: {{ $selector | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: {{ $component }}
+          image: {{ $config.image | quote }}
+          imagePullPolicy: {{ $.Values.imagePullPolicy }}
+          ports:
+            - containerPort: {{ $port }}
+          {{- if eq $component "postgres" }}
+          env:
+            - {name: POSTGRES_USER, value: aegra}
+            - {name: POSTGRES_DB, value: aegra}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: {{ $name }}, key: POSTGRES_PASSWORD}
+          readinessProbe:
+            exec:
+              command: [pg_isready, -U, aegra, -d, aegra]
+            periodSeconds: 2
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql}
+          {{- else }}
+          args: ["redis-server", "--appendonly", "yes"]
+          readinessProbe:
+            exec:
+              command: [redis-cli, ping]
+            periodSeconds: 2
+          volumeMounts:
+            - {name: data, mountPath: /data}
+          {{- end }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ $config.storage }}
+{{- end }}
+{{- end }}

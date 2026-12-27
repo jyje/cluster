@@ -1,0 +1,6 @@
+production: true
+local:
+  enabled: false
+connectionSecret: agent-ha-connections
+api:
+  envSecret: agent-auth
