@@ -291,8 +291,10 @@ spec:
                 # After the Cluster is healthy, because the first backup starts right away.
                 argocd.argoproj.io/sync-wave: "1"
             spec:
-              # Seconds first, in UTC: Sunday 01:05, which is 10:05 in Asia/Seoul.
-              schedule: "0 5 1 * * 0"
+              # Seconds first, in UTC: every day at 01:05, which is 10:05 in Asia/Seoul.
+              # A restore replays all WAL since the last base backup, and that is
+              # slow on this storage, so keep the interval short.
+              schedule: "0 5 1 * * *"
               immediate: true
               backupOwnerReference: self
               cluster:
