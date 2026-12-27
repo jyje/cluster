@@ -1,0 +1,75 @@
+# Private development cluster. Only ClusterIP services are created.
+imagePullPolicy: IfNotPresent
+provider: fake
+api:
+  replicas: 2
+  image: ghcr.io/jyje/agent/api:ec09f3dec4e3b4e8a2a496ba7b25b8182d496513
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+  # Optional Secret containing AGENT_USER_TOKENS, AGENT_API_TOKEN or AGENT_OIDC_CLIENT_SECRET.
+  envSecret: ""
+
+# Sign-in with an OpenID Connect provider. Put AGENT_OIDC_CLIENT_SECRET in api.envSecret.
+oidc:
+  enabled: false
+  issuer: ""
+  clientId: ""
+  # https://<web host>/api/auth/oidc/callback
+  redirectUri: ""
+  # Name on the sign-in button.
+  label: SSO
+  # Verified emails or domains, such as user@example.com or "@example.com".
+  # An empty list admits every account that the provider signs in.
+  allowedUsers: []
+  sessionHours: 12
+aegra:
+  replicas: 2
+  image: ghcr.io/jyje/agent/aegra:ec09f3dec4e3b4e8a2a496ba7b25b8182d496513
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+  env: {}
+  envSecret: ""
+
+# Local singletons for development only. To use external services, disable
+# both and set connectionSecret with DATABASE_URL and REDIS_URL keys.
+connectionSecret: ""
+local:
+  enabled: true
+  postgres:
+    image: pgvector/pgvector:pg18
+    storage: 2Gi
+  redis:
+    image: redis:7-alpine
+    storage: 1Gi
+
+# External Langfuse v4. Point both endpoints at the same project. The Secret
+# contains LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY and LANGFUSE_GATEWAY_KEY.
+langfuse:
+  enabled: false
+  webUrl: ""
+  gatewayUrl: ""
+  projectId: ""
+  existingSecret: ""
+  model: ""
+  # OpenAI-compatible Gateway API. The model ID includes the connection name.
+  api: chat-completions
+
+# Persistent queue for FastAPI and Aegra traces sent to Langfuse.
+otel:
+  enabled: false
+  image: otel/opentelemetry-collector-contrib:0.153.0
+  replicas: 2
+  storage: 2Gi
+  storageClassName: ""
+  queueSize: 10000
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+
+production: false
+imagePullSecrets: []
+web:
+  enabled: true
+  replicas: 2
+  image: ghcr.io/jyje/agent/next:ec09f3dec4e3b4e8a2a496ba7b25b8182d496513
+  resources:
+    requests: {cpu: 100m, memory: 192Mi}
