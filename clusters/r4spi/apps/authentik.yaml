@@ -337,6 +337,111 @@ spec:
                   # transaction, never an actively-running one, so this
                   # can't kill a genuinely slow migration.
                   idle_in_transaction_session_timeout: 10min
+                  # Fewer bytes to write to disk and to archive.
+                  wal_compression: zstd
+              # authentik keeps its connections open, so waiting for them to close
+              # only makes a restart of the primary longer. 0 is also the operator
+              # default since 1.31, but this cluster still has the old 180 seconds.
+              smartShutdownTimeout: 0
+              plugins:
+                - name: barman-cloud.cloudnative-pg.io
+                  isWALArchiver: true
+                  parameters:
+                    barmanObjectName: authentik-pg-backup
+
+          # Backups of authentik-pg to a bucket outside the cluster.
+          - apiVersion: bitnami.com/v1alpha1
+            kind: SealedSecret
+            metadata:
+              name: authentik-pg-backup
+              annotations:
+                argocd.argoproj.io/sync-wave: "-1"
+            spec:
+              encryptedData:
+                accessKeyId: AgCcv6cKMP32GAWonIdAr2DsYAPgTVs7i3+67S4pnO1mGh2C5sJ5B51ml73DErUUcK+zXjmDtq11A14r5d+vE8En9aWy1WrrmIv5mG5+nz4G/tNiehnbzyM0qNJDKqX8Sd5EXay0tzA9C4JnFg30jJkdvHEFYQA5dcV3fKI5bOXMIC02BMxoMe49p/9GElQ4scIV2VJIMuXQm+PZOER1qSGDR41LGSRK8DQopclLxONI9OzrENmINXW7Bd2zqMDiyQoiw/D1uw86mGqFa23Q3N8f7bDy+iBYL28xkQPq642j4llGBmd0Ny8aycLL+7X4QA4ijwt257c0J93HulPETl7F6FdiSX26zfBn/lBTNeAGMLYAx6f7BBNMIPtlzpXRuB+fhYFk0BRrIdSYB2anU1IJ+bWi513Npbx6y+qBobhGtN1sxQDk4qKSzlUE78oolcLpMMOKzK/m4f//5j9IZrBXeCOSKE3o6IoP2Jkx+YYnpLHS7K0ylpQx1wIR2Tidd+6JUxucZtnb/6/u20F2lg8MZpQgznCDt+kHM6JPy+NBBy3D6g+3/VVEbPDD7V4j6uOjvFTKyZjVhGSuXt0ZYUIE/82Uzdt9ycAgEYStackk6ExSnH/Jk+9d2EoG9Y1SHo7X0vxYIsxl/Q7LwMQ6KWYPSjutbGhdEAbA2QwB06aLj1K/RjqLZ27yEP9gSAzX7kTiEd6JkV5BS8ZLgTfJnYmPzxXvBVTMpxYO
+                secretAccessKey: AgBuJMXO8oDP6zPT8jcwsxUbyXHJQww9GpKEHyTf7z5vtGOtsAqHxtBi4K/YfhPmMw9YuA7vqNFpOtEuSagcJtfGynvaq3k+RQnhUwHBAEBeXMjVOHoHS88rEtKbFf16tXYnBbbsn5UIunOPLjT7DxsK46eC7XQ0e/mbbbHrE7M+w+Pwpv9d5hW1nj6x1F451wJgtueIELO2MwEKPyiaU2SbKvqqYCEidSIGQETkQrjLfGBvQYwzw2r2FSeTJRCWqJbzBFaexQ/TXXMHUYpf12yMAfw7AcpqfzZwiivjU+82ZM+0IvqSFNg8XVT8QYVPhpfJskmc+JobTjT26UvLaRSKkkiIruvR7rccKPllQX/4JpdOMc6WgT72FL8cpLvpmPUeuH1tddrJa5Hxdk5cWFbO9EAD12AFT8Ysa7cvIRy/Y15nxDbey2ee/uCXfUZApD+PFbXeLRtalHLxo4ng/0TcItBNnxre2JYzurSyGwd+DeRsGGBzGyCXN8u1Ve2CJZpsHF679BcVgAPeIePSQPqBpodTcD/9WcfrZnZsJHL0zT5iqHHNes0quSL0aKSpImJdI8QxM3GK+lIA2GsosqBtmXFhvB3rXpLyHFtS4vjWAAGIo/q0RWlBA1IMthSW82Or4/UxGp1YZkeG9BKZxB3+g6lUxejx5jIb2S8eMRwNAauwiHccZKJOwXd9ICfWh8G6ihd76UGcPOIddaKs70GgbicJHbMSrSJZ/e8CMOuD
+                endpoint: AgBExh+m+iJ3II1MS2/NsZcCP8LimeP2LTdJcBQctttGvzltGsxkQk83Huac+Abl1p63H6YzB31ClQXERUt8PjUje5+96Rr+oG7khgRr4eSQxa64j14fgXCOHR14tBYKnnz0qzKCiOi2khJXFLwCbQB8SBL3LEVqoO5OYToOEorKjxIJqXXqfAK+DuBQbUzArF2xa2vBwtfyebtgB8wL86mYq4eT+vDHS99UHTC1A21Xe5Es7xFoA2jeQNN76UBdn1TQ6Qd5Whljos2AD8FOwk2H1MDay7NoTrSSoRVwL+p8F63+hhQllM+OGYrry7ZOyyLT9Nl5oiQuL6EzuWxemTi7tvHbXwjkYNGN/mkMG8Hxn+GaR4fbeIdUrPD2YApJr2WL2DDJRMFuSrALH2h07sj5lv0PCWfee4yXM2TClt+iLUGR/pMKEwBZOcKg1edM/yujqpKF6cyHTGwX//pP6xwnJPxWSAMpPE1PsWa5ux65/Bd9dsi95XZ3q2M+JIJ01k/XWLQMZEwxRMnyP5u1OJlOhzWClRHLAcgFmuK/maWi9tT6Tq4yM/SllQwIbABstVE5NmS13ax5PVNo+GGpKEoTly4Rxb/5qAWPwjLVlcTs9haWyxWv08KJ4wzXrAeRuTzzc2DGaT+2+tGNVJ9/heeDGc1Azv6pHt3FaX+DGMh/b5RWXzmvK49pzJfFktv5cWZq9qytbVwFkG3n8wEzNObo3YE/ylBOp7nHJMQddnQNZTUsGy605g==
+                region: AgBm1B3YK0l5UoNve1Lkif4l6/F3lwYOeXBKCJJvhbFFpD5sOE2xFk1CHJj4tX+Z5oFKfpUKFOJXVsZ3NsUXYURAUHnrUfDG315DWqUgi7Iw3ShkL4C/kx3icYfC2avAuMjgd/LN3lr2vaRDxNWkjthSJSLhqZ2/P+Pz/ZBAkmSFgafMJ3ir1aFz2litkmyI0KwiRrlcT1yMdP+kccYpiVDQ5BrLr4LR/EB7gsex0NbPiFdCTWQrUDylMpySpAYAFzAF9D6CYILaod6loIk5kYXf4UiwWEmhIeVpKe8L1GjNvh79ZqppXrvaSjfB2boaxb58w3mE/g74bnjRQiPpx1BrG5sLZWo0C62lv9poN3nCAvSNnloCHH+/lu54TWGM0QU16PVw86dohhg+gzdeb3HTp62cfyEkhnjBJ11aO/cQRldz1UWu6DkSpS2AbFrnriXNIwGhE2X2evn7SsG+52HqHwuPjk8lBqgfBdO0+FY0FwrneVOdqsFFej0HZrUH3KUfmWByyAbqs2HJB5/TK1+5a8YqGp2VSZzNu+fFctyasLnYzeqSk7QjctdxpiVU3Rkyk1YxnsFJcO/0rFunMRcWS0cHSTj9Vl9WkaPsdaUpMnPlhEpyUaY77ftoUBlpfDpIZkxE9nMgTH1SzeW7JiqOMu80Npli0GVG3VZI+1KZ7xsxOxGXik2CyxamDiCdRlXASlJOv3MyrRghrw==
+                sseCustomerKey: AgAm4EQzoNduCmfLtG1/k1z6Qk1qy8ngtrudtktgYJmGbgabHdCLVRq1cMYpx4WXM3jT0y1U88XJegWUy424w5d6Ih/jFFxbtvxwOQObGAwWGzANCaz7+d+5Q61OqQ8fAiDXW5567N1gkBiTrQNgH7DGb4y7DSueoDM3Pssr3+a4VaWDtIWsXsY8yA8xMHK4fR0fxBOwofhu5BJqW1BimzGzGMLd+MzaTvPrL/Af1Ev0Ajl38D+8acEvodoKbqeonB7ZAEwTjnSFH4InsJMkKQaWyp6c1/zNsFviGW1KU3Vc3mVc2SqFQPf0/Via6R8piA5A/0BUnn8nFN9z2ajU4X/gYxYEsbtWdePYvSjLOlr4IwMrG8fib9OR8vDB6YJGa0dNPKvcPGSOHS3Agt1PeLG1XHplc+5vC2GDbolPjkvnlQ/TyC7aIEjsQ1AQu0ahsAQQ5XpnCqmwsNgS2RNhJyuDqAwP3SpE8mW0IrGcSogs2vTn8IMahGwWUQsxHEGSW4+WkYW/psl00e792kwqZcd/EF48VKbGwUqW4+7ilA/igS3sLJD0F4RhhzG8DvsshlQTPNaTubU0rrm9NTAvksrTcH8iwrgewlPGD2PfCQ6F9xHmEIhoXNY25ghJus6mHp10lBy/SPuahAo+kQiNsWdZc+tUu7yHZEhwMOGV8D9HBK5wVUhDJcKGYzl44LmBc3j25f2140URwCwtGDgyNokPzvK0SJTvRfHDRrsLXB10yB9ocTZ3v/yNxehr7A==
+              template:
+                metadata:
+                  name: authentik-pg-backup
+                type: Opaque
+
+          - apiVersion: barmancloud.cnpg.io/v1
+            kind: ObjectStore
+            metadata:
+              name: authentik-pg-backup
+              annotations:
+                argocd.argoproj.io/sync-wave: "-1"
+            spec:
+              # Keep this shorter than the 30 day lifecycle rule of the bucket,
+              # which would otherwise remove files that a restore still needs.
+              retentionPolicy: 14d
+              configuration:
+                destinationPath: s3://r4spi-microk8s/postgres
+                s3Credentials:
+                  accessKeyId:
+                    name: authentik-pg-backup
+                    key: accessKeyId
+                  secretAccessKey:
+                    name: authentik-pg-backup
+                    key: secretAccessKey
+                  region:
+                    name: authentik-pg-backup
+                    key: region
+                  # The provider does not store this key. Keep a copy outside the
+                  # cluster and never change it for this path, or the backups
+                  # cannot be read.
+                  sseCustomerKey:
+                    name: authentik-pg-backup
+                    key: sseCustomerKey
+                data:
+                  compression: gzip
+                  jobs: 1
+                wal:
+                  # Most segments are nearly empty, so 16 MiB shrinks to about 20 KiB.
+                  compression: gzip
+              instanceSidecarConfiguration:
+                env:
+                  # ObjectStore can only take the endpoint in plain text, so the
+                  # S3 client reads it from here instead.
+                  - name: AWS_ENDPOINT_URL_S3
+                    valueFrom:
+                      secretKeyRef:
+                        name: authentik-pg-backup
+                        key: endpoint
+                  # Newer S3 clients add checksums that not every S3 compatible service accepts.
+                  - name: AWS_REQUEST_CHECKSUM_CALCULATION
+                    value: when_required
+                  - name: AWS_RESPONSE_CHECKSUM_VALIDATION
+                    value: when_required
+                resources:
+                  requests:
+                    cpu: 10m
+                    memory: 64Mi
+                  limits:
+                    memory: 512Mi
+
+          - apiVersion: postgresql.cnpg.io/v1
+            kind: ScheduledBackup
+            metadata:
+              name: authentik-pg
+              annotations:
+                # After the Cluster is healthy, because the first backup starts right away.
+                argocd.argoproj.io/sync-wave: "1"
+            spec:
+              # Seconds first, in UTC: every day at 03:05, which is 12:05 in Asia/Seoul.
+              # A restore replays all WAL since the last base backup, and that is
+              # slow on this storage, so keep the interval short.
+              schedule: "0 5 3 * * *"
+              immediate: true
+              backupOwnerReference: self
+              cluster:
+                name: authentik-pg
+              method: plugin
+              pluginConfiguration:
+                name: barman-cloud.cloudnative-pg.io
 
           - apiVersion: bitnami.com/v1alpha1
             kind: SealedSecret
