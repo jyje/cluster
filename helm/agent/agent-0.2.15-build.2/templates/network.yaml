@@ -1,0 +1,18 @@
+{{- if .Values.production }}
+{{- range $target, $source := dict "api" "web" "aegra" "api" }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $.Release.Name }}-{{ $target }}
+spec:
+  podSelector:
+    matchLabels: {{ include "agent.selector" (dict "root" $ "component" $target) | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {{ include "agent.selector" (dict "root" $ "component" $source) | nindent 14 }}
+      ports: [{protocol: TCP, port: http}]
+{{- end }}
+{{- end }}
