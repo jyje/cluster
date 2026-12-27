@@ -3,15 +3,17 @@
 # with the real client secret. See docs/operations/agent-sso.md.
 version: 1
 metadata:
-  name: Agent Workbench
+  name: Agent Template
 entries:
   - model: authentik_providers_oauth2.oauth2provider
     id: agent-provider
+    # Identified by client_id, so changing the name updates this provider
+    # instead of adding a second one with the same client_id.
     identifiers:
-      name: Agent Workbench
-    attrs:
-      client_type: confidential
       client_id: agent
+    attrs:
+      name: Agent Template
+      client_type: confidential
       client_secret: REPLACE_WITH_CLIENT_SECRET
       # A provider made from a blueprint allows no grant types by default.
       grant_types:
@@ -35,7 +37,7 @@ entries:
     identifiers:
       slug: agent
     attrs:
-      name: Agent Workbench
+      name: Agent Template
       provider: !KeyOf agent-provider
       meta_launch_url: https://agent.app.jyje.online
 
