@@ -53,7 +53,7 @@
 
 ## 애플리케이션 안의 역할
 
-Agent Workbench에는 자체 역할이 없어서 그룹 바인딩만 중요합니다. [agent-sso-ko.md](agent-sso-ko.md)를 참고하세요.
+Agent Template에는 자체 역할이 없어서 그룹 바인딩만 중요합니다. [agent-sso-ko.md](agent-sso-ko.md)를 참고하세요.
 
 사람을 들여보내는 것과 역할을 주는 것은 다릅니다. 애플리케이션에 자체 역할이 있으면 다음 규칙을 따릅니다.
 

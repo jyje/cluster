@@ -106,7 +106,7 @@ and the Hermes specific steps are in [hermes-dashboard.md](hermes-dashboard.md).
 
 ## Roles inside an application
 
-The Agent Workbench has no roles of its own, so only the group binding matters there: [agent-sso.md](agent-sso.md).
+The Agent Template has no roles of its own, so only the group binding matters there: [agent-sso.md](agent-sso.md).
 
 Admitting a person is not the same as giving them a role. When an application has its own roles, apply these rules:
 

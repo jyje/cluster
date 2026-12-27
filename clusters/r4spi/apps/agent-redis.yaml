@@ -1,4 +1,4 @@
-# Redis of the Agent Workbench: the run queue and event broker of Aegra.
+# Redis of the Agent Template: the run queue and event broker of Aegra.
 # Clients use the HAProxy Service, which follows the Sentinel primary.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
