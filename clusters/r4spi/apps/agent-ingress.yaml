@@ -23,6 +23,19 @@ spec:
               annotations:
                 cert-manager.io/cluster-issuer: higress-letsencrypt-prod
                 nginx.ingress.kubernetes.io/ssl-redirect: "true"
+                # Homer pings /api/health from the dashboard origin.
+                nginx.ingress.kubernetes.io/enable-cors: "true"
+                nginx.ingress.kubernetes.io/cors-allow-origin: "https://app.jyje.online"
+                nginx.ingress.kubernetes.io/cors-allow-methods: "GET, HEAD"
+                # Same name and group as the card in homer-instance.yaml, so the
+                # discovered card merges into it.
+                item.homer.rajsingh.info/name: "Agent Template"
+                item.homer.rajsingh.info/subtitle: "Full-stack LLM agent"
+                item.homer.rajsingh.info/logo: "https://jyje.online/assets/icons/icon-192x192.png"
+                item.homer.rajsingh.info/tag: "agent #llm #agent #template"
+                item.homer.rajsingh.info/type: "Ping"
+                service.homer.rajsingh.info/name: "1. Applications"
+                service.homer.rajsingh.info/icon: "fas fa-rocket"
                 # Runs stream over server-sent events. The Higress gateway
                 # does not buffer them and keeps an idle connection for an
                 # hour, so no timeout annotation is needed.

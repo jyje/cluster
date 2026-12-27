@@ -250,6 +250,15 @@ spec:
                       logo: "https://raw.githubusercontent.com/kubernetes/community/master/icons/png/resources/labeled/ns-128.png"
                     items:
                       - parameters:
+                          name: "Agent Template"
+                          logo: "https://jyje.online/assets/icons/icon-192x192.png"
+                          subtitle: "Full-stack LLM agent"
+                          tag: "agent #llm #agent #template"
+                          url: "https://agent.app.jyje.online"
+                          type: "Ping"
+                          endpoint: "https://agent.app.jyje.online/api/health"
+                          method: "GET"
+                      - parameters:
                           name: "Hermes Agent"
                           logo: "https://hermes-agent.nousresearch.com/docs/img/logo.png"
                           subtitle: "Multi-provider LLM agent"
