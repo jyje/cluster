@@ -11,7 +11,7 @@ spec:
   source:
     repoURL: https://github.com/jyje/cluster
     targetRevision: main
-    path: helm/agent/agent-0.2.10-build.1
+    path: helm/agent/agent-0.2.12-build.1
     helm:
       valuesObject:
         # Same as values-production.yaml of the chart: external stores only,
@@ -21,8 +21,13 @@ spec:
         local:
           enabled: false
         connectionSecret: agent-ha-connections
-        # Scripted replies. No model provider key is stored on the server.
-        provider: fake
+        # The in-cluster LiteLLM. Its key is agent-llm in agent-secrets.yaml, and
+        # the models that this key allows are the ones people can choose. Chats
+        # go through LiteLLM to NVIDIA NIM, outside the cluster.
+        provider: litellm
+        llm:
+          baseUrl: http://litellm.ollama-system.svc.cluster.local:4000/v1
+          defaultModel: nvidia/nemotron-3.5-lightning-30b-a3b
         # Sign-in through authentik, next to the access tokens. authentik decides
         # who gets in, by group. Keep allowedUsers empty: authentik sends
         # email_verified: false, so any entry would refuse everyone.
@@ -41,6 +46,7 @@ spec:
             limits:
               memory: 768Mi
         aegra:
+          envSecret: agent-llm
           resources:
             requests:
               cpu: 50m
