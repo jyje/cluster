@@ -472,7 +472,7 @@ spec:
                   name: authentik-grafana-oidc
                 type: Opaque
 
-          # Sign-in for the Agent Workbench. Its API needs a client secret (a
+          # Sign-in for the Agent Template. Its API needs a client secret (a
           # confidential client), so the blueprint is sealed with the secret
           # inside it. The same secret is sealed again in agent-auth in the
           # agent-secrets Application. The application is bound to

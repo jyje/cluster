@@ -1,4 +1,4 @@
-# Agent Workbench (https://github.com/jyje/agent): the Next.js web UI, the
+# Agent Template (https://github.com/jyje/agent): the Next.js web UI, the
 # FastAPI server and the Aegra agent server. The chart pins the three images
 # to one source commit, so an update is a new chart version. Its stores and
 # credentials are in agent-pg.yaml, agent-redis.yaml and agent-secrets.yaml.

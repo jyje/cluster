@@ -1,4 +1,4 @@
-# PostgreSQL of the Agent Workbench: sessions, runs and Aegra checkpoints.
+# PostgreSQL of the Agent Template: sessions, runs and Aegra checkpoints.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

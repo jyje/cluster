@@ -1,4 +1,4 @@
-# Sign-in for the Agent Workbench. The live copy is the sealed blueprint
+# Sign-in for the Agent Template. The live copy is the sealed blueprint
 # authentik-agent-oidc in clusters/r4spi/apps/authentik.yaml. It is this file
 # with the real client secret. See docs/operations/agent-sso.md.
 version: 1
@@ -17,7 +17,7 @@ entries:
       grant_types:
         - authorization_code
       # Without a signing key authentik signs with the client secret (HS256),
-      # and the Workbench refuses that.
+      # and the Agent Template refuses that.
       signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
       issuer_mode: per_provider
       authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]

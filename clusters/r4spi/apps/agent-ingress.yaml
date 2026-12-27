@@ -1,4 +1,4 @@
-# Public entry of the Agent Workbench. The chart creates no Ingress. Only the
+# Public entry of the Agent Template. The chart creates no Ingress. Only the
 # web Service is exposed: it proxies /api to FastAPI inside the cluster.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
