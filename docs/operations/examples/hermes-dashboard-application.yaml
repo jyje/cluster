@@ -30,7 +30,7 @@ spec:
               discover_models: true
           model:
             provider: litellm
-            default: openai/gpt-oss-120b
+            default: nvidia/nemotron-3.5-lightning-30b-a3b
           terminal:
             backend: local
           # Sign-in goes through authentik. A public PKCE client has no secret,

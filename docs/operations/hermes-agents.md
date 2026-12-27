@@ -51,12 +51,12 @@ config:
       discover_models: true          # populate the picker from /v1/models
   model:
     provider: litellm
-    default: openai/gpt-oss-120b      # must equal a LiteLLM model_name
+    default: nvidia/nemotron-3.5-lightning-30b-a3b  # must equal a LiteLLM model_name
 ```
 
-The `openai/` prefix is the **LiteLLM `model_name`**, not a hermes vendor hint —
+The `nvidia/` prefix is part of the **LiteLLM `model_name`**, not a hermes vendor hint —
 because `provider` is pinned to `litellm`, hermes routes the request through the
-proxy rather than treating it as a built-in OpenAI vendor. The model_name must
+proxy rather than treating it as a built-in NVIDIA vendor. The model_name must
 match an entry in `clusters/r4spi/apps/litellm.yaml`.
 
 **Sealed keys:** `OPENAI_API_KEY`, `OPENAI_BASE_URL`, plus the Discord trio

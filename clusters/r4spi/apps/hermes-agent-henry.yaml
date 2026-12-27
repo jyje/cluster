@@ -35,22 +35,8 @@ spec:
               key_env: OPENAI_API_KEY
               discover_models: true
               models:
-                google/gemma-4-31b-it:
-                  context_length: 131072
-                meta/muse-glimmer-30b:
-                  context_length: 131072
-                minimaxai/minimax-m3:
-                  context_length: 262144
-                nvidia/nemotron-3-ultra-550b-a55b:
-                  context_length: 1048576
                 nvidia/nemotron-3.5-lightning-30b-a3b:
                   context_length: 1000000
-                openai/gpt-oss-120b:
-                  context_length: 131072
-                openai/gpt-oss-20b:
-                  context_length: 131072
-                stepfun-ai/step-3.7-flash:
-                  context_length: 262144
                 # z-ai/glm-5.2 intentionally omitted: NIM returned 429 on
                 # every verification attempt, so its real limit is still
                 # unconfirmed. Add it once verified — don't guess.
