@@ -74,6 +74,130 @@ spec:
               g, ClusterAdmin, role:admin
               g, Developer, role:developer
               g, Viewer, role:readonly
+          # Co-branding stylesheet mounted into /shared/app/custom/custom.styles.css
+          # and wired automatically into argocd-cm (ui.cssurl) by the chart.
+          styles: |
+            /* jyje's Cluster x Argo CD co-branding (keeps native Argo CD components intact) */
+
+            /* Subtle burgundy brand accents matching the cluster Homer dashboard (#680C2C) */
+            .sidebar {
+              box-shadow: inset 0 3px 0 #680C2C;
+            }
+
+            .sidebar__nav-item--active {
+              position: relative;
+            }
+
+            .sidebar__nav-item--active::before {
+              content: "";
+              position: absolute;
+              left: -8px;
+              top: 6px;
+              bottom: 6px;
+              width: 3px;
+              border-radius: 2px;
+              background-color: #C22D5E;
+            }
+
+            .sidebar--collapsed .sidebar__nav-item--active::before {
+              left: -5px;
+            }
+
+            /* Dashboard top bar co-branding beside the existing sidebar Argo CD logo */
+            .page__top-bar > .top-bar:first-child {
+              display: flex;
+              align-items: center;
+              min-height: 50px;
+            }
+
+            .page__top-bar > .top-bar:first-child::before {
+              content: "";
+              display: block;
+              flex: 0 0 auto;
+              box-sizing: content-box;
+              width: 198px;
+              height: 28px;
+              margin-left: 16px;
+              padding-right: 12px;
+              border-right: 1px solid #d5dde3;
+              background: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='198'%20height='28'%20viewBox='0%200%20198%2028'%3E%3Cg%20transform='translate(0%202)%20scale(0.125)'%3E%3Crect%20width='192'%20height='192'%20rx='36'%20fill='%23680C2C'/%3E%3Cpath%20d='M30%2069L91%2083.5V101.5L30%20116V100L64%2092.5L30%2085Z'%20fill='%23fff'/%3E%3Crect%20x='30'%20y='119'%20width='61'%20height='17'%20fill='%23fff'/%3E%3Cpath%20d='M141%2052H161V112C161%20128%20148%20140%20131.5%20140C115%20140%20102%20128%20102%20112H122C122%20118%20126%20122.5%20131.5%20122.5C137%20122.5%20141%20118%20141%20112Z'%20fill='%23fff'/%3E%3C/g%3E%3Ctext%20x='32'%20y='18.5'%20font-family='-apple-system,BlinkMacSystemFont,Segoe%20UI,Roboto,Helvetica,Arial,sans-serif'%20font-size='13.5'%20font-weight='600'%3E%3Ctspan%20fill='%23680C2C'%3Ejyje%26%2339;s%20Cluster%3C/tspan%3E%3Ctspan%20fill='%238A99A8'%20font-weight='400'%20dx='5'%3E%26%23215;%3C/tspan%3E%3Ctspan%20fill='%232D3B49'%20dx='5'%3EArgo%20CD%3C/tspan%3E%3C/text%3E%3C/svg%3E") left center / 198px 28px no-repeat;
+            }
+
+            .theme-dark .page__top-bar > .top-bar:first-child::before {
+              border-right-color: #495763;
+              background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='198'%20height='28'%20viewBox='0%200%20198%2028'%3E%3Cg%20transform='translate(0%202)%20scale(0.125)'%3E%3Crect%20x='3'%20y='3'%20width='186'%20height='186'%20rx='33'%20fill='%23680C2C'%20stroke='%23A63A5D'%20stroke-width='6'/%3E%3Cpath%20d='M30%2069L91%2083.5V101.5L30%20116V100L64%2092.5L30%2085Z'%20fill='%23fff'/%3E%3Crect%20x='30'%20y='119'%20width='61'%20height='17'%20fill='%23fff'/%3E%3Cpath%20d='M141%2052H161V112C161%20128%20148%20140%20131.5%20140C115%20140%20102%20128%20102%20112H122C122%20118%20126%20122.5%20131.5%20122.5C137%20122.5%20141%20118%20141%20112Z'%20fill='%23fff'/%3E%3C/g%3E%3Ctext%20x='32'%20y='18.5'%20font-family='-apple-system,BlinkMacSystemFont,Segoe%20UI,Roboto,Helvetica,Arial,sans-serif'%20font-size='13.5'%20font-weight='600'%3E%3Ctspan%20fill='%23F4B6C8'%3Ejyje%26%2339;s%20Cluster%3C/tspan%3E%3Ctspan%20fill='%2394A3B8'%20font-weight='400'%20dx='5'%3E%26%23215;%3C/tspan%3E%3Ctspan%20fill='%23F1F5F9'%20dx='5'%3EArgo%20CD%3C/tspan%3E%3C/text%3E%3C/svg%3E");
+            }
+
+            .page__top-bar > .top-bar:first-child > .row {
+              flex: 1 1 auto;
+              min-width: 0;
+              max-width: none;
+              width: auto;
+              margin: 0;
+            }
+
+            .page__top-bar > .top-bar:first-child > .row > .top-bar__left-side,
+            .page__top-bar > .top-bar:first-child > .row > .top-bar__title {
+              padding-left: 16px;
+            }
+
+            /* Compact icon-only lockup on narrow screens so breadcrumbs stay readable */
+            @media screen and (max-width: 640px) {
+              .page__top-bar > .top-bar:first-child::before {
+                width: 24px;
+                height: 24px;
+                margin-left: 12px;
+                padding-right: 10px;
+                background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='24'%20height='24'%20viewBox='0%200%20192%20192'%3E%3Crect%20width='192'%20height='192'%20rx='36'%20fill='%23680C2C'/%3E%3Cpath%20d='M30%2069L91%2083.5V101.5L30%20116V100L64%2092.5L30%2085Z'%20fill='%23fff'/%3E%3Crect%20x='30'%20y='119'%20width='61'%20height='17'%20fill='%23fff'/%3E%3Cpath%20d='M141%2052H161V112C161%20128%20148%20140%20131.5%20140C115%20140%20102%20128%20102%20112H122C122%20118%20126%20122.5%20131.5%20122.5C137%20122.5%20141%20118%20141%20112Z'%20fill='%23fff'/%3E%3C/svg%3E");
+                background-size: 24px 24px;
+              }
+
+              .theme-dark .page__top-bar > .top-bar:first-child::before {
+                background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='24'%20height='24'%20viewBox='0%200%20192%20192'%3E%3Crect%20x='3'%20y='3'%20width='186'%20height='186'%20rx='33'%20fill='%23680C2C'%20stroke='%23A63A5D'%20stroke-width='6'/%3E%3Cpath%20d='M30%2069L91%2083.5V101.5L30%20116V100L64%2092.5L30%2085Z'%20fill='%23fff'/%3E%3Crect%20x='30'%20y='119'%20width='61'%20height='17'%20fill='%23fff'/%3E%3Cpath%20d='M141%2052H161V112C161%20128%20148%20140%20131.5%20140C115%20140%20102%20128%20102%20112H122C122%20118%20126%20122.5%20131.5%20122.5C137%20122.5%20141%20118%20141%20112Z'%20fill='%23fff'/%3E%3C/svg%3E");
+              }
+            }
+
+            /* Login screen co-branding alongside the native Argo CD logo */
+            .login {
+              box-shadow: inset 0 3px 0 #680C2C;
+            }
+
+            .login .login__logo.width-control {
+              max-width: 240px;
+              display: flex;
+              flex-wrap: wrap;
+              align-items: center;
+              justify-content: center;
+              row-gap: 10px;
+              margin: 0 auto 8px;
+            }
+
+            .login .login__logo::before {
+              content: "";
+              display: block;
+              flex: 0 0 auto;
+              width: 66px;
+              height: 36px;
+              background: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='66'%20height='36'%20viewBox='0%200%2066%2036'%3E%3Cg%20transform='scale(0.1875)'%3E%3Crect%20width='192'%20height='192'%20rx='36'%20fill='%23680C2C'/%3E%3Cpath%20d='M30%2069L91%2083.5V101.5L30%20116V100L64%2092.5L30%2085Z'%20fill='%23fff'/%3E%3Crect%20x='30'%20y='119'%20width='61'%20height='17'%20fill='%23fff'/%3E%3Cpath%20d='M141%2052H161V112C161%20128%20148%20140%20131.5%20140C115%20140%20102%20128%20102%20112H122C122%20118%20126%20122.5%20131.5%20122.5C137%20122.5%20141%20118%20141%20112Z'%20fill='%23fff'/%3E%3C/g%3E%3Cpath%20d='M47%2014L55%2022M55%2014L47%2022'%20stroke='%238A99A8'%20stroke-width='1.8'%20stroke-linecap='round'/%3E%3C/svg%3E") left center / 66px 36px no-repeat;
+            }
+
+            .login .login__logo img.logo-image {
+              max-width: none;
+              width: auto;
+              height: 36px;
+              margin: 0;
+            }
+
+            /* Override Argo CD's global ".login ::after { content: ''; clear: both }" rule */
+            .login .login__logo::after {
+              content: "";
+              clear: none;
+              display: block;
+              flex: 0 0 100%;
+              width: 100%;
+              height: 24px;
+              background: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='216'%20height='24'%20viewBox='0%200%20216%2024'%3E%3Ctext%20x='108'%20y='17'%20text-anchor='middle'%20font-family='-apple-system,BlinkMacSystemFont,Segoe%20UI,Roboto,Helvetica,Arial,sans-serif'%20font-size='14'%20font-weight='600'%3E%3Ctspan%20fill='%23680C2C'%3Ejyje%26%2339;s%20Cluster%3C/tspan%3E%3Ctspan%20fill='%238A99A8'%20font-weight='400'%20dx='5'%3E%26%23215;%3C/tspan%3E%3Ctspan%20fill='%232D3B49'%20dx='5'%3EArgo%20CD%3C/tspan%3E%3C/text%3E%3C/svg%3E") center center / 216px 24px no-repeat;
+            }
         controller:
           replicas: 2
           # Syncs grow Argo CD by hundreds of MiB. Reserve that memory so the
