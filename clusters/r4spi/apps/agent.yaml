@@ -12,7 +12,7 @@ spec:
   sources:
     - repoURL: https://github.com/jyje/cluster
       targetRevision: main
-      path: helm/agent/agent-0.2.22-build.1
+      path: helm/agent/agent-0.2.23-build.1
       helm:
         releaseName: agent
         valuesObject:
