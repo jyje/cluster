@@ -1,0 +1,12 @@
+# Overlay after values-kind.yaml for the dedicated external Web + Gateway lab.
+api:
+  image: jyje-agent-api:kind-lf
+aegra:
+  image: jyje-agent-aegra:kind-lf
+langfuse:
+  enabled: true
+  webUrl: http://host.docker.internal:18360
+  gatewayUrl: http://host.docker.internal:18361
+  existingSecret: agent-langfuse
+  projectId: agent-traces
+  model: local-llama:qwen2.5-0.5b-instruct

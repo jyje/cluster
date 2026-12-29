@@ -1,0 +1,182 @@
+# Private development cluster. Only ClusterIP services are created unless ingress.enabled is true.
+nameOverride: ""
+fullnameOverride: ""
+
+imagePullPolicy: IfNotPresent
+imagePullSecrets: []
+
+serviceAccount:
+  create: false
+  name: ""
+  annotations: {}
+  automount: false
+
+# Shared pod metadata and scheduling defaults (overridable per component).
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# fake, openai, anthropic-compatible, openai-compatible, litellm, nim or openrouter.
+# Put its key, such as LITELLM_API_KEY, in aegra.envSecret.
+provider: fake
+llm:
+  # Required for litellm, openai-compatible and anthropic-compatible.
+  baseUrl: ""
+  # Offer the models that the provider's API lists.
+  discovery: true
+  # Model IDs to offer as well. With discovery off, only these are listed.
+  # Both are initial values. Users change them for themselves in Settings.
+  models: []
+  # Model for runs that choose none. Leave empty to start with the first listed model.
+  defaultModel: ""
+
+api:
+  replicas: 2
+  image: ghcr.io/jyje/agent/api:438933f2e0346db91e40adc16f3498c85657c50d
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+  # Plain environment variables (e.g. AGENT_DEPLOYMENT_PROFILE: "cloud").
+  env: {}
+  # Additional Kubernetes EnvVar entries (supports valueFrom/secretKeyRef).
+  extraEnv: []
+  # Optional Secret containing AGENT_USER_TOKENS, AGENT_API_TOKEN or AGENT_OIDC_CLIENT_SECRET.
+  envSecret: ""
+  podAnnotations: {}
+  podLabels: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# Sign-in with an OpenID Connect provider. Put AGENT_OIDC_CLIENT_SECRET in api.envSecret.
+oidc:
+  enabled: false
+  issuer: ""
+  clientId: ""
+  # https://<web host>/api/auth/oidc/callback
+  redirectUri: ""
+  # Name on the sign-in button.
+  label: SSO
+  # Verified emails or domains, such as user@example.com or "@example.com".
+  # An empty list admits every account that the provider signs in.
+  allowedUsers: []
+  sessionHours: 12
+
+aegra:
+  replicas: 2
+  image: ghcr.io/jyje/agent/aegra:438933f2e0346db91e40adc16f3498c85657c50d
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+  env: {}
+  extraEnv: []
+  envSecret: ""
+  podAnnotations: {}
+  podLabels: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# Local singletons for development only. To use external datastores, disable
+# local.enabled and configure externalPostgres + externalRedis (recommended)
+# or legacy connectionSecret with DATABASE_URL and REDIS_URL keys.
+connectionSecret: ""
+
+# External PostgreSQL (e.g. a CloudNativePG Cluster declared in extraResources).
+# Supports either:
+#   1) existingSecret + uriKey (CNPG creates '<cluster>-app' with key 'uri'), or
+#   2) host/port/database/username + optional existingSecret/passwordKey/usernameKey.
+externalPostgres:
+  existingSecret: ""
+  uriKey: ""
+  host: ""
+  port: 5432
+  database: aegra
+  username: aegra
+  usernameKey: ""
+  passwordKey: password
+  sslMode: ""
+
+# External Redis-compatible broker (standalone, primary-writer HA, or Redis Cluster).
+# Supports either:
+#   1) existingSecret + uriKey (full REDIS_URL), or
+#   2) host/port/database + optional scheme/username/existingSecret/usernameKey/passwordKey.
+# Set cluster: true when targeting a Redis Cluster endpoint (database must be 0).
+externalRedis:
+  existingSecret: ""
+  uriKey: ""
+  host: ""
+  port: 6379
+  database: 0
+  scheme: redis
+  username: ""
+  usernameKey: ""
+  passwordKey: password
+  cluster: false
+
+local:
+  enabled: true
+  postgres:
+    image: pgvector/pgvector:pg18
+    storage: 2Gi
+  redis:
+    image: redis:7-alpine
+    storage: 1Gi
+
+# External Langfuse v4. Point both endpoints at the same project. The Secret
+# contains LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY and LANGFUSE_GATEWAY_KEY.
+langfuse:
+  enabled: false
+  webUrl: ""
+  gatewayUrl: ""
+  projectId: ""
+  existingSecret: ""
+  model: ""
+  # OpenAI-compatible Gateway API. The model ID includes the connection name.
+  api: chat-completions
+
+# Persistent queue for FastAPI and Aegra traces sent to Langfuse.
+otel:
+  enabled: false
+  image: otel/opentelemetry-collector-contrib:0.153.0
+  replicas: 2
+  storage: 2Gi
+  storageClassName: ""
+  queueSize: 10000
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+
+production: false
+web:
+  enabled: true
+  replicas: 2
+  image: ghcr.io/jyje/agent/next:438933f2e0346db91e40adc16f3498c85657c50d
+  resources:
+    requests: {cpu: 100m, memory: 192Mi}
+  env: {}
+  extraEnv: []
+  podAnnotations: {}
+  podLabels: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+ingress:
+  enabled: false
+  className: ""
+  labels: {}
+  annotations: {}
+  hosts: []
+    # - host: agent.example.com
+    #   paths:
+    #     - path: /
+    #       pathType: Prefix
+  tls: []
+    # - secretName: agent.example.com
+    #   hosts:
+    #     - agent.example.com
+
+# Extra resources to deploy with the chart (e.g. SealedSecrets, database Cluster,
+# backup objects, or Redis-compatible operator CRs).
+# Supports both object and string (multiline) formats. Helm template expressions are evaluated.
+extraResources: []

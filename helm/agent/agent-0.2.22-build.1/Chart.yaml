@@ -1,0 +1,6 @@
+apiVersion: v2
+appVersion: 438933f2e0346db91e40adc16f3498c85657c50d
+description: FastAPI and Aegra replicas sharing PostgreSQL and Redis
+name: agent
+type: application
+version: 0.2.22-build.1
