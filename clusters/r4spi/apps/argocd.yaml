@@ -273,6 +273,8 @@ spec:
               # used by its existing Applications.
               clusterResourceWhitelist: []
               destinations:
+                - namespace: agent
+                  server: https://kubernetes.default.svc
                 - namespace: hermes-agent-henry
                   server: https://kubernetes.default.svc
                 - namespace: ollama-system
@@ -292,6 +294,8 @@ spec:
                 - {group: batch, kind: Job}
                 - {group: bitnami.com, kind: SealedSecret}
                 - {group: networking.k8s.io, kind: Ingress}
+                - {group: networking.k8s.io, kind: NetworkPolicy}
+                - {group: policy, kind: PodDisruptionBudget}
                 - {group: postgresql.cnpg.io, kind: Cluster}
                 - {group: postgresql.cnpg.io, kind: ScheduledBackup}
                 - {group: barmancloud.cnpg.io, kind: ObjectStore}

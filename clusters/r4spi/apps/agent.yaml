@@ -1,65 +1,378 @@
 # Agent Template (https://github.com/jyje/agent): the Next.js web UI, the
-# FastAPI server and the Aegra agent server. The chart pins the three images
-# to one source commit, so an update is a new chart version. Its stores and
-# credentials are in agent-pg.yaml, agent-redis.yaml and agent-secrets.yaml.
+# FastAPI server, the Aegra agent server, its CloudNativePG database, and its
+# official Valkey broker consolidated into a single multi-source Application.
+# The agent chart pins the three app images to one source commit, so an app
+# update is a new chart version. Tracking issue: #648.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   name: agent
 spec:
-  project: base
-  source:
-    repoURL: https://github.com/jyje/cluster
-    targetRevision: main
-    path: helm/agent/agent-0.2.15-build.2
-    helm:
-      valuesObject:
-        # Same as values-production.yaml of the chart: external stores only,
-        # sign-in required, and network policies that let only the web pods
-        # reach the API and only the API reach Aegra.
-        production: true
-        local:
-          enabled: false
-        connectionSecret: agent-ha-connections
-        # The in-cluster LiteLLM. Its key is agent-llm in agent-secrets.yaml, and
-        # the models that this key allows are the ones people can choose. Chats
-        # go through LiteLLM to NVIDIA NIM, outside the cluster.
-        provider: litellm
-        llm:
-          baseUrl: http://litellm.ollama-system.svc.cluster.local:4000/v1
-          defaultModel: nvidia/nemotron-3.5-lightning-30b-a3b
-        # Sign-in through authentik, next to the access tokens. authentik decides
-        # who gets in, by group. Keep allowedUsers empty: authentik sends
-        # email_verified: false, so any entry would refuse everyone.
-        oidc:
-          enabled: true
-          issuer: https://authentik.app.jyje.online/application/o/agent/
-          clientId: agent
-          redirectUri: https://agent.app.jyje.online/api/auth/oidc/callback
-          label: authentik
-        api:
-          envSecret: agent-auth
+  project: ai
+  sources:
+    - repoURL: https://github.com/jyje/cluster
+      targetRevision: main
+      path: helm/agent/agent-0.2.22-build.1
+      helm:
+        releaseName: agent
+        valuesObject:
+          # Same as values-production.yaml of the chart: external stores only,
+          # sign-in required, and network policies that let only the web pods
+          # reach the API and only the API reach Aegra.
+          production: true
+          local:
+            enabled: false
+          # CloudNativePG cluster declared in extraResources below. Uses the
+          # sealed owner secret directly so passwords are not duplicated.
+          externalPostgres:
+            host: agent-pg-rw
+            port: 5432
+            database: aegra
+            existingSecret: agent-pg-creds
+            usernameKey: username
+            passwordKey: password
+          # Official Valkey broker deployed by the second source below.
+          externalRedis:
+            host: agent-valkey
+            port: 6379
+            database: 0
+            existingSecret: agent-redis-auth
+            passwordKey: auth
+          # The in-cluster LiteLLM. Its key is agent-llm in extraResources, and
+          # the models that this key allows are the ones people can choose.
+          # Chats go through LiteLLM to NVIDIA NIM, outside the cluster.
+          provider: litellm
+          llm:
+            baseUrl: http://litellm.ollama-system.svc.cluster.local:4000/v1
+            defaultModel: nvidia/nemotron-3.5-lightning-30b-a3b
+          # Sign-in through authentik, next to the access tokens. authentik
+          # decides who gets in, by group. Keep allowedUsers empty: authentik
+          # sends email_verified: false, so any entry would refuse everyone.
+          oidc:
+            enabled: true
+            issuer: https://authentik.app.jyje.online/application/o/agent/
+            clientId: agent
+            redirectUri: https://agent.app.jyje.online/api/auth/oidc/callback
+            label: authentik
+          api:
+            envSecret: agent-auth
+            # Disable local runtime execution and remote backend switching in
+            # the cluster deployment.
+            env:
+              AGENT_DEPLOYMENT_PROFILE: "cloud"
+            resources:
+              requests:
+                cpu: 50m
+                memory: 256Mi
+              limits:
+                memory: 768Mi
+          aegra:
+            envSecret: agent-llm
+            resources:
+              requests:
+                cpu: 50m
+                memory: 256Mi
+              limits:
+                memory: 768Mi
+          web:
+            resources:
+              requests:
+                cpu: 50m
+                memory: 128Mi
+              limits:
+                memory: 512Mi
+          # Public entry of the Agent Template. Only the web Service is exposed:
+          # it proxies /api to FastAPI inside the cluster.
+          ingress:
+            enabled: true
+            className: higress
+            annotations:
+              cert-manager.io/cluster-issuer: higress-letsencrypt-prod
+              nginx.ingress.kubernetes.io/ssl-redirect: "true"
+              # Homer pings /api/health from the dashboard origin.
+              nginx.ingress.kubernetes.io/enable-cors: "true"
+              nginx.ingress.kubernetes.io/cors-allow-origin: "https://app.jyje.online"
+              nginx.ingress.kubernetes.io/cors-allow-methods: "GET, HEAD"
+              # Same name and group as the card in homer-instance.yaml, so the
+              # discovered card merges into it.
+              item.homer.rajsingh.info/name: "Agent Template"
+              item.homer.rajsingh.info/subtitle: "Full-stack LLM agent"
+              item.homer.rajsingh.info/logo: "https://jyje.online/assets/icons/icon-192x192.png"
+              item.homer.rajsingh.info/tag: "agent #llm #agent #template"
+              item.homer.rajsingh.info/type: "Ping"
+              service.homer.rajsingh.info/name: "1. Applications"
+              service.homer.rajsingh.info/icon: "fas fa-rocket"
+              # Runs stream over server-sent events. The Higress gateway does
+              # not buffer them and keeps an idle connection for an hour, so no
+              # timeout annotation is needed.
+            hosts:
+              - host: agent.app.jyje.online
+                paths:
+                  - path: /
+                    pathType: Prefix
+            tls:
+              - hosts:
+                  - agent.app.jyje.online
+                secretName: agent.app.jyje.online
+          extraResources:
+            # Credentials of the database owner, shared by agent-pg and the app.
+            - apiVersion: bitnami.com/v1alpha1
+              kind: SealedSecret
+              metadata:
+                name: agent-pg-creds
+                namespace: "{{ .Release.Namespace }}"
+                annotations:
+                  argocd.argoproj.io/sync-wave: "-1"
+              spec:
+                encryptedData:
+                  username: AgCDxzl4pY3c49NFcn4GqLceGAip9FAaJutbD4kwLB7DZRowjOncH+b6gFmrt5eqi501jpkNIWY9ELiOZ8PwJ4qGJqmFGuIvY45Lk+1dkHchXOgFd10tVasLXNtLnypG4ZwnKL+6+ekDKaJNpeCKsbhXZN9kuTYcjngkcJ6qlKDA/kXbJV/oDC+n3Exgz/dg7FUFCST9F4bU3Z1uRIawqh11vd2EoIzcQc9jHyFxqzu3zxQNe3sXr7nOxdAwfI7o8IANSCiaHIjrjakCiaIB8oC5ytZOig+jjgXSuGj49KGB9UuHrlskEChIGLGcSNRdWE6YO4GG2rdajLv042pYxHhvRVNFn4Olv6LaMDH1tQVEzeYSR7rvyhn+AX2ze/Cc/N9glu0mefQgTPmAiMOK9xjVCFKR0rJPbeNd1inrXinJxdFPQoi6urN8blbvlDNYcWQqyTy99WpQm6FrT2pu+h1mfhtjotD2slz5LQqkG7guEEfzxAJ4XEwosZhjjV8KPhUk+qN7PGtFJaqoxt2BVcRfcXPdiVFp47pjQg43Z8RWJny+Yn4LdFgs6n045HqIIskV3LbvM0M2Ct6cXWiRRARcfKBNSqfAG8bVGtQH6EnoszcXffvg+4/9uUfswR2IlyZXu/5Pk21pa9FxslfsfogAg9Br2jndzaaNZTOYrsxhmeMpPWsOQGipiGgnK4ZogM+odaRevg==
+                  password: AgBBtSPkUfkf9Bfzr57p7u5HZVj74FeJtT/dk+ceecOmzTncyd2pUrapaKsviTmnypsYF5B1/DJs/NPJidioI7AlLtYmZoHJSRgqu6b0TWjBQKVqCq/a0egcvLlVVgz/5QBueBEAaBP9mKgg6GGvuN+TTcHQDT0dIGXiVQwBopTBpydGbX5jbGOE6S5GBtd+So2NoLu+/RMXkElh03x/JLYjjmUUuARGXVs8D5OnYZVcLiEzCd4uSUupLrfGP7xVOdnZRSp5bIqL8D8pMaDuPS+ZA0eLSpuMoXpxD8w6esrUVegkIpMnLJBUrzz3aFnBTFGunoL9cBiwbU5CGdU8GxOo6MxJ5HhE7d50/WRJOvht/8qGsGMaZkcOn6Ogqs83dgsGFMinShiEzIV0Mu7HozQcAD7yhe+tI1DBkXQITJLZ+HWU30UVgAjKyvonUOFMYQrP62RdFXr0cjuCTqdDUvTFkXz4LI3k2SBlh0bq8lrGUNrIQ27/kHsbUClZqYmhJgQzDwXS+ONX2FsXosFZBi14qVexV69emK6gnwhL+zXi77ufRUgh+ZwNt0chg8gtqLm6QXZYqpawVUOEzK1pYPGX1L9Hv4C35mauNGeZKNjM2QP+aAo+WHvxvlYkIFtXCJk6mKsJdnyrwjkvODk1yoWhXO95+MXCSekuSzZX3wQDErDjYHEbVzDK8FLkfxrzF7CoZAdKRkFNCJtMVLSPdDbusEZ9zbRKs1XEiN4fSdWE9I24Q4Z/k0KApUJBKo1diK4=
+                template:
+                  metadata:
+                    name: agent-pg-creds
+                    namespace: "{{ .Release.Namespace }}"
+                  type: kubernetes.io/basic-auth
+
+            # PostgreSQL of the Agent Template: sessions, runs and Aegra checkpoints.
+            - apiVersion: postgresql.cnpg.io/v1
+              kind: Cluster
+              metadata:
+                name: agent-pg
+                namespace: "{{ .Release.Namespace }}"
+              spec:
+                # One instance on purpose. Every volume in the cluster shares one
+                # USB disk that is about 80% busy, and copying two replicas
+                # slowed other applications down (#607). More instances need
+                # faster storage first.
+                instances: 1
+                imageName: ghcr.io/cloudnative-pg/postgresql:18.3-system-trixie
+                storage:
+                  size: 4Gi
+                resources:
+                  requests:
+                    cpu: 50m
+                    memory: 256Mi
+                  limits:
+                    memory: 512Mi
+                bootstrap:
+                  initdb:
+                    database: aegra
+                    owner: aegra
+                    secret:
+                      name: agent-pg-creds
+                    # pgvector is not a trusted extension, so the owner cannot
+                    # create it later.
+                    postInitApplicationSQL:
+                      - CREATE EXTENSION IF NOT EXISTS vector
+                postgresql:
+                  parameters:
+                    # Fewer bytes to write to disk and to archive.
+                    wal_compression: zstd
+                plugins:
+                  - name: barman-cloud.cloudnative-pg.io
+                    isWALArchiver: true
+                    parameters:
+                      barmanObjectName: agent-pg-backup
+
+            # Daily backups and WAL in a bucket outside the cluster.
+            - apiVersion: bitnami.com/v1alpha1
+              kind: SealedSecret
+              metadata:
+                name: agent-pg-backup
+                namespace: "{{ .Release.Namespace }}"
+                annotations:
+                  argocd.argoproj.io/sync-wave: "-1"
+              spec:
+                encryptedData:
+                  accessKeyId: AgCFVvhxchV91GV4/gUXn7W9XuCPw3bQcUtseP9iRQFVDEHHW0g+gHx9CJphbnlXO6E9h+YSu4jR5qrqcXyuFfGs3hfAuO8K8zaZRvcqAtj50ABLx2gFEvoNvIoI6KtfK7vDrRZszHrDRtUth6zd2EsAmHDTa4sqlaS2LEEaLI7FYS4zRccxlq78ZSs4rJ4+CL5gEyDPZ/XoIzf4cuNpoGqqUJTGkalbWTfM2SlNhzzeEUPAmezJ11m/BRtDmwQXuXYV00uUM5PxHZlNODhQPqUzWUfl/UIAa+Zw17XV84zX/lXniIEptHKHss9WKxAbcMf79txsW12ryqGCVftDr2P59P0YbJY6Q/IkbRvvN0IhhzUYAsOoZN6+++VLnWUAXIRl5H/hurhEQIcCJYj+3qAElpoO4uDDSM+ZnpSWAaNtzDfdmKq+FE3aqwLULVK1N1X20HdpVV60a1wAd/+hwyewu7Xx3yCqpfd0EXGxxJmXqZU8G//6uhz5EZ7mh6b0khQutU6esXot0Tl38jBhMFMUVathkraNmZou/bwck+w1JWZvjhZm2OiV2lg1Q3pIa9G/qujuI0ZlAr8g/JrfTsJW+AZ/QJ0CrLb1rxn5eqBCXo8wp6KfkWnO/nj2JqREs3rlhSXjWeDqP/P3y+QkZYGQ4rlOQ52CXuDTmjRbJJwL5zhaw/7b+cc6S5Wtod32O3sFcysIZ8kU7Wo4O7Wc7D3dlAE4qpYZoz4d
+                  secretAccessKey: AgAbJnEr9SeABrikf/gGk/KFa2obvR0aK9i7Mp6zFOeuvwHvm5caFnAFo/WMa5zw/gTR1VNy5BOyf2ZP44AM8ZxJtkxQatESUok29dddf0R59kkvhyf93ISc4IjhLiiFqLc+4hmk0xD2+cAw5L6pdqjY5KiUpLp29lQuuISOgug3HJzWbNFajt1CEYfN9HKWslc0sPcGgWF5e7grvqoH7C4eXgLwTtPyJBb5WyGPdgbXy/GVTaiVIlUIYniWuBZZKGGrBy/Kq6Tikp88sfWrG0WeYkf7e1/jHhzYS30uq7O4+spKI0U2iEzJuUnmLh727cO+C+b48dzvzj04jibQ4O5dTAPK1cPi+wXTtO9U4QKY59H0Oheg9AyXzMYHDy6nRROW1hvcHgcLwSY0+3Q7TtD4Jr9ToBtQ/jCP6N6g7z3Wi1V/wmN4Nr3opNiWpQpkHUEA67N+wly1NoPRhOPrfXva7dGBc3FbWHh4fELbldlImpSdurPfSkl/wGfVzRLSVs/7Y/2X2Oq/MPLIQVQgVQmL9N61x8rCO04MurBFNMRcQTNsdjW0oeOmnC22/KrH9WoMvdHz2Ldk5HLerKXqUrH7k3NL/1ALSHzP0V0iiPjPT7UOmJIDkdpKnE+U/2era2DOFCrbUqfWHQXiUcNXBk1ejuJSs+1GAzaAJunkgDR62V44VIaUFwFTWMjwXO3jqEBPPMFWAZoRy+/PCKGjpLmTGJCvBUNJnawZblEhaxBD
+                  endpoint: AgAGEHru2hhQO7dilBW/jTmQ0jcImCGu0GYNcGxb2SpXrG+2Vlae8Ubhubk5E+9kQ8yLCuGtMHYa6YyVUGRz+hrgWRT5WFs+03WSM/AE0gXTBfC3RgQsQB0BgJOK2Z8latTcnGKGCcRcsaHDWd3ufH+WaT3MZ6VVB6c14VsxRzIJN1xWr8Cx9kqaux8o3BH/ROEXq3wlhn9/vbH6KzjT32na+IzczOO8teX6BxP6YpXreOiysd9TRlgiWtjeXVPgGpXxZbrV6b5db9maH2q7KiyTEEABwsOa8+Krkoa3bHbaJboIZTwlsQ8G/XPMVH2T7unat7OteQn58KjHB7uXK283TNeP3Rt7D+u+WYQOs9uoeQfWGunPZ694dtIPc97Fuo6IIVSKswU46qeBtaNnqARaCyFCeWeZKpNreYwFnc47OFG5jtG52HiMmqMh7b11mxyEptwSZ1UvGipKKTwrgdLNI64XfLJ50TIlsLdUd/M2tuuMtwHIsL6WPMrYyUaEDCGcVYtQuJrGe13/tr9xORlyjVxrtTs1NAKExBv3zBkX2+NEYgEG76Ul1VeL7m1VFU1i4umB1Hg6E7W2OcflVoEfG5Zia7f8Wp2PhBueGOZclMOi4agUorHvDxdGXlZyJ7tUzmb+TzHrJwFoOjqSC6yGJ2iNL7rSiU/YnOS6Ifq70j810dKamzSF7PoiAnD5XT4zOacSn/bUjbEYM8vIEG8JWBHbQBQpyt31Gr12LB+/NTbqvOTmwQ==
+                  region: AgCf++OQyjoPqTI0z4vsKVWliv9w5b9jgXiVfkk6nWK7zB1dckymxCnrTEb3gMq9NYVmfLj1fHLMJFwAzEwMJexlkzwFgXd+KlCWaVNTbDFZr9GoUyRv1DFwxdaNXi4iIT7OniVn8KKp+Jy0B80Dr/Nu6ptcCOVvLhlIO5//2bVmoDir0xUrnfk7za5RguVVjV4dMFBMNkG8Fgd5dnE2FGbFQQbxNj+RZoyja6zfzrvF6YzRzic/Cr6p91Ui3fmmQX4tPd0azCJVgpZcOWLQed/9a+IJXUc+3pZD29PP+7a+cJ79BKqO9itqZwpjkfM9Pq8f+q2ZDQuhqKaleatVIc3qEmWNgBlPJXsPKRuEd1iM3wyT5R5WQ8FIucD5iwpvWkntTJTyv7bXmliQtDGd6emRAArW5WBQYeBgyPu81wkN2hHZrGCg+/cQQFuX6/qBJGr5h4HF/3XZkjRQkmdrAzsPycVCyWIy6Ld6KLQXQoSvl+ucXpVoT7PUg5WGJ6nUAuS2mkJZPy2GCwLZ1psTKuLsg7kqDJ6K0f+f/u647PATOUQU7AHHw+clc7eGO7h5+EhBR/YApMvEe9NbWneOzZJEzvNmmIvP3V+2GsRBg+snZ/LOfDljozqQ69BAfn1wCvJhz7ZCE5sx1i3DCnyhsO9MHzDRthUt/RWIRSFarhUsR6BFe0G3ax+fHCa6SQo/Ib936TO49J1RzyFNZg==
+                  sseCustomerKey: AgBx90AjTwoldOPtVxRA2RhDmrSdHzz8gQbd7uHXQgYAzMd4ugM4UycSUUFkMZVp4YurqVn3xWGvou2pkL03T/mnP70aWQsuJqM/QwcBAXVKnm+6AoELZxi6HcetYcxO0PFpzOJEDA/+vKVpgwMIS7RPnmuiL44Xm/XszQH1ekEQPLlrspx1liBHBq/M8AmUrRAWkFLY7dg7g9vUJ3E76nEFUtLq61TApSN1JrmIV/h1F6vOJEdyqLq7zHhui5oA5bzSlnRJCISRFstGhBUviAK1toZB7giGJamJNJKVcfHAU83sCmP/3V0ebutxIoS8DVF2UHBYi5NiDW49tvo0ZXpkgLAKTdS6KKvnHtV4w9b5dgodN9CrgC1sdVmu8SYaPaRx+lYpNSb8pWLghKo+e78dHcddwzZ7NzeJbYBMiTMjiIBehSyfvVZ+w/6oZxy2ymhH4L+7uha7Yqtd5obn/AxX8cihH4bn0OyvaLz6WxRtszqYzwFwcMd5l96RtnrRTPNiiHBRJ7qVC8vGDx0zrL2z+rOOrzqFHoK+TiDpjDcuIs/D9VaTXOiC979K+ngy6R+WNNH35I8o//MV8JL9he63Igvw76sjx3C+bcD+NmAGnHL9BbHYBpn/TtFiOT6okVpEAYJ1LTQVOqIvJLMTv7HJL1TrhYzEwszgO4MiEffknoODwJrHPcq6J6NzNCse4G+eLs7k7w3P0txQfimdQv4A/KOydctEFDKNHRhxttpL64oKLqgBVvMYvu9jzQ==
+                template:
+                  metadata:
+                    name: agent-pg-backup
+                    namespace: "{{ .Release.Namespace }}"
+                  type: Opaque
+
+            - apiVersion: barmancloud.cnpg.io/v1
+              kind: ObjectStore
+              metadata:
+                name: agent-pg-backup
+                namespace: "{{ .Release.Namespace }}"
+                annotations:
+                  argocd.argoproj.io/sync-wave: "-1"
+              spec:
+                # Keep this shorter than the 30 day lifecycle rule of the bucket,
+                # which would otherwise remove files that a restore still needs.
+                retentionPolicy: 14d
+                configuration:
+                  destinationPath: s3://r4spi-microk8s/postgres
+                  s3Credentials:
+                    accessKeyId:
+                      name: agent-pg-backup
+                      key: accessKeyId
+                    secretAccessKey:
+                      name: agent-pg-backup
+                      key: secretAccessKey
+                    region:
+                      name: agent-pg-backup
+                      key: region
+                    # The provider does not store this key. Keep a copy outside
+                    # the cluster and never change it for this path, or the
+                    # backups cannot be read.
+                    sseCustomerKey:
+                      name: agent-pg-backup
+                      key: sseCustomerKey
+                  data:
+                    compression: gzip
+                    jobs: 1
+                  wal:
+                    # Most segments are nearly empty, so 16 MiB shrinks to about 20 KiB.
+                    compression: gzip
+                instanceSidecarConfiguration:
+                  env:
+                    # ObjectStore can only take the endpoint in plain text, so
+                    # the S3 client reads it from here instead.
+                    - name: AWS_ENDPOINT_URL_S3
+                      valueFrom:
+                        secretKeyRef:
+                          name: agent-pg-backup
+                          key: endpoint
+                    # Newer S3 clients add checksums that not every S3 compatible
+                    # service accepts.
+                    - name: AWS_REQUEST_CHECKSUM_CALCULATION
+                      value: when_required
+                    - name: AWS_RESPONSE_CHECKSUM_VALIDATION
+                      value: when_required
+                  resources:
+                    requests:
+                      cpu: 10m
+                      memory: 64Mi
+                    limits:
+                      memory: 512Mi
+
+            - apiVersion: postgresql.cnpg.io/v1
+              kind: ScheduledBackup
+              metadata:
+                name: agent-pg
+                namespace: "{{ .Release.Namespace }}"
+                annotations:
+                  # After the Cluster is healthy, because the first backup starts right away.
+                  argocd.argoproj.io/sync-wave: "1"
+              spec:
+                # Seconds first, in UTC: every day at 02:35, which is 11:35 in
+                # Asia/Seoul. A restore replays all WAL since the last base
+                # backup, and that is slow on this storage.
+                schedule: "0 35 2 * * *"
+                immediate: true
+                backupOwnerReference: self
+                cluster:
+                  name: agent-pg
+                method: plugin
+                pluginConfiguration:
+                  name: barman-cloud.cloudnative-pg.io
+
+            # Password shared by the Valkey broker and Aegra's externalRedis config.
+            - apiVersion: bitnami.com/v1alpha1
+              kind: SealedSecret
+              metadata:
+                name: agent-redis-auth
+                namespace: "{{ .Release.Namespace }}"
+                annotations:
+                  argocd.argoproj.io/sync-wave: "-1"
+              spec:
+                encryptedData:
+                  auth: AgCL9N3iAznu626WkGmaglkLvRXQ/c9jGS/FC1qwZXVgEeOwNx/D8w2+4FDG8tuURMrPgvtgn1yyQ8ffJH4LH3pWj3CB375C/fSVj+mYrVj+QImnkRlc6xPlIzLtMB05YPc7tohwsIBOLwq8MuA4YwjEr5snYFq1GNN/KTbinLUCNTjbzLuYYEXPWyMjFZQP7egxDI4zQ2VtSbMqNeimQjUGBf0axVRwnadSTYiObD3cn9D4uPylY8cC3rEDOa6bpEgMHxdir9bRcslfhOt4bATT2EwjYZeWREPkcpxrQdklGVN/qqglmHGZtWy22JvCA6X5mJrYlqYff1rChgp4gY5sGYnTZSclEgUkh9s97sU1oCBaIIUl/KrwcWFbIEZSt68TyPsEw+5mjAmOF/6uMLnrTPvzp6hUkw8Qf/6LaM8GXaBEVD7bSHTNSNGRqb2wbaqBYihGiG8UommgKcdylGoUDct8z5JkY2k7wC8m+pdRlJCwz/s2YXwxQ+TyxnAAOOkLc1d/EFY2uKNr7kFZc+wEN8EVALA641ByWFrHtVnXEGZDSetpodjCfhzEdogBHQ6nLQtb4sBK2Mvj8Hr1Nrjc90VWLywP/LTADVkZHWpludDG6PoQJyg2aQJCy+bhqXRZY+rtuHTzzXxRiuWjRaCkqdtHM4ZIPDgjNLJ8voPYyDYGfkcpIAcG4Tkl30o3sJSk3sZLxPMrVtIk2mYBY0wCg0rPgNFzDzq/tlU7V7w+k5r+7ltI/FWAE6ceI3A9WoU=
+                template:
+                  metadata:
+                    name: agent-redis-auth
+                    namespace: "{{ .Release.Namespace }}"
+                  type: Opaque
+
+            # Auth secrets of the API. AGENT_USER_TOKENS holds per-user access
+            # tokens; AGENT_OIDC_CLIENT_SECRET matches the sealed blueprint
+            # authentik-agent-oidc in authentik.yaml.
+            - apiVersion: bitnami.com/v1alpha1
+              kind: SealedSecret
+              metadata:
+                name: agent-auth
+                namespace: "{{ .Release.Namespace }}"
+                annotations:
+                  argocd.argoproj.io/sync-wave: "-1"
+              spec:
+                encryptedData:
+                  AGENT_OIDC_CLIENT_SECRET: AgB/HdQoXgukLdhCCLYnTDWPQrxb22oVzz4b9/NqqmEGqoHtKPuXh5ZQndlPVsVKT4SjnjXYqMBs41fPi1zLig0Al2oAhxmlOIwzlaO6kvd4aLg2Bn6u+WCUoqgds7AM7ynI2ckaVy38Es9aoUvu4AWdW1azG4vzMJOUHy/4Ruud6osg417DIfbJJWKWdqJEzFbgoif9U9x6Wav7uulUWX+oKVnF4EG+e63/P/8mUabZI3Lo77pGf2p4knvY+HP9aTgQ/EHYrXCNPmdqOlyLvMH+VuXnCtOPhDr2c224g1J6xLdyo5WTeR9A9euoYJ5xSbOpI9CKNjux0Vw/OllIznf4y4YCsYcICuwXVaUiLF3PZstBT3uyxAjViQqEYo7iaRq/o0aCHyMxigTVgNmTAsnhMYdV1QnGBIBgCM36Ld9qruAwMXL8rIXwB8zf0eybyM3ZAqSs0fegOTdA8XZQK9qK0DiJDa13nTHCbFFvHULA+adOGYBrEpP4L0PwO4EyAgM/eZFzLT55xiGaJYGKdCYm+aYimvsbbrhnf34KbFVfZqHJy0l4VKENFA1dHvCqYZgenYyUuyEO8009DdxcryqMCH41oJm1CXqptt7oL60v/II80bRagYGP2WY7FoK1di+/1G/USGr3ITucuLdG08U4+wv1HI3cVHCjSA7n1EFeBfa4HdyTa7Zi/ESHGwB3k9tQ2fwzpNunixR3cfX4gJ6+aDhP184uMDLcrGuJ/uF41eK4c3P9knbF9jWjhbhDPeN6mgcck/uAW+yXVo86eGic
+                  AGENT_USER_TOKENS: AgAQ5Ee5YufnFZVhZMozWjs9BVs+B8uH6aLMxIkYQHz6r2YcBXdZkql9joEx2f8QUB7T3JFSZDwLp3ZkmJaEg5VMD2A3TenUn+cer59lltBKKolNrUPqT6dYCJZ7ScMw/EhSzyYCE0b3rbv43hcyBTkypkjREi96243djxTAXJfjH6NCk8tUGvAe4w/gkVXDt440m9028JXZgdjEcDb+XhFL30nxR6E8OXTlrdlmV/MjJKiBaYRCULUnCPj95DlwTqCNHklvYq7ZMZ16UPz02ME3joi6GrbeSHqzfFcA/mPrdsIaR97T9TUFwrj8fQE7/RsjQgdBG/1KDxNA5Cw1srQtK81mJvwJsKfF3+QKAYhkQ/9lnpMYnWxH969BGrVfCs2S23Ivb0nW5OyPsoxlFgI2R6WEA98m88BTbQ7zcUMKZWls8gKtb3JJnG3DFQBJps+guaz5AkYempa9BJL81IH4ghWm5s8ybUrrFRv84TLlITljRguCwkjaldc3HqSDDGQCRx/6Wbzl4IOFoN24yEEDAS2llXU07pJhxX79Po6Sxw10t62jAtRi0h53fNd/tbaSoP/wacsfJtZUdYRfDLLLYBW7hmdohHCB5hobWLeInG5R71mvxU4rV3F40pYiZKH4NFbuCTAdoVfpNbk3YTlf76Km214uQ0cGP3Q8/3ndOF6x22Q7YsW99wdRyk5EVfZv+2S1SRIY/J87vX3CQZ4rqIk3I878VYYHuq5KZMayrbXL52/dLnGrBrKPy30GROvPNuXPNK77VsaMcOrVc7aQuxtRRqg=
+                template:
+                  metadata:
+                    name: agent-auth
+                    namespace: "{{ .Release.Namespace }}"
+                  type: Opaque
+
+            # Key of the in-cluster LiteLLM, read by Aegra. It is the virtual key
+            # jyje-agent, made for this deployment. It allows chat models only
+            # and no admin routes.
+            - apiVersion: bitnami.com/v1alpha1
+              kind: SealedSecret
+              metadata:
+                name: agent-llm
+                namespace: "{{ .Release.Namespace }}"
+                annotations:
+                  argocd.argoproj.io/sync-wave: "-1"
+              spec:
+                encryptedData:
+                  LITELLM_API_KEY: AgC19OrQUfHqmEFXxWA99sXrhQFE2jAP3osxMoTrsMK+MoCzsN7+l8UebFJQLkGhr7AoxNa5we5DJIou+kpqBh+2QHLt8uj5r0xMwfxyoUuC8WHqomQJtBNYCNziIRQyHQGSqtkdPM/t2E8g3cornCqc2QTdj2uiCuiT71hN+AatLC7Dqv6RTIhQK/oKKNPLdpuy+4RK5Qb3FOwxJwYcq4/SxPrfc8xg4wpEV2NNNPMoii8qbZTR4uDUhhfrrubYuwlkBjQJ85F4cUw55iUrW1e3ddnnYBhazm3Oz706eEpLwwp8kM5KdnNdVEDPpSxBRgPdiJPTRA10hlKPVUL8EaE0XMI0t+aIoi7nuG166ISJV6WZ+RSWEdYr2LEYaovZFPAtjl1J/+w+4RFmTPbivTQr2wBMGN4ZvXz0AtOwgYtgwXmbx7aG3ansvbv07CkBpnl4EGPCPzKdyfy6HAn2yzZw0n10JbMJ2I3A5A3oee30cB+h5xdltiwkQnQ41boBvlFVocsAwej7mr6d2LGtB2dMY+ZGCT9B8kkrIQSjS1XS4n7CVRtNjZwRPTD3uK8fgSGMAsxqIZAIxVqTUSlNJonXYiMTTtvdGfxhtWpGaooIcwuHIDVd3aS6g+e13QSSU+2KimBk4Q9RXcTZMGqWiifkuD0OUYcsmERGJUmb8qAJjznPsmPx2j9q0D1+5HVl0B2qrNfNopmkv2hUw761UAiyet/dkppJFFW4
+                template:
+                  metadata:
+                    name: agent-llm
+                    namespace: "{{ .Release.Namespace }}"
+                  type: Opaque
+
+    # Official Valkey broker (valkey-io/valkey-helm) for Aegra's run queue and
+    # SSE event pub/sub. Kept memory-only on emptyDir: run state lives in
+    # PostgreSQL and the shared USB disk is busy (#607). Named agent-valkey so
+    # it deploys alongside and replaces the retiring redis-ha agent-redis
+    # Service without immutable ClusterIP conflicts.
+    - repoURL: https://github.com/jyje/cluster
+      targetRevision: main
+      path: helm/valkey/valkey-1.1.1
+      helm:
+        releaseName: agent-valkey
+        valuesObject:
+          fullnameOverride: agent-valkey
+          persistence:
+            enabled: false
+          extraConfig: |
+            save ""
+            appendonly no
+          auth:
+            enabled: true
+            usersExistingSecret: agent-redis-auth
+            aclUsers:
+              default:
+                permissions: "~* &* +@all"
+                passwordKey: auth
           resources:
             requests:
-              cpu: 50m
+              cpu: 25m
+              memory: 64Mi
+            limits:
               memory: 256Mi
-            limits:
-              memory: 768Mi
-        aegra:
-          envSecret: agent-llm
-          resources:
-            requests:
-              cpu: 50m
-              memory: 256Mi
-            limits:
-              memory: 768Mi
-        web:
-          resources:
-            requests:
-              cpu: 50m
-              memory: 128Mi
-            limits:
-              memory: 512Mi
+          networkPolicy:
+            enabled: true
+            allowExternal: false
+            allowExternalEgress: false
+            # Only the Aegra server uses the broker.
+            extraIngress:
+              - from:
+                  - podSelector:
+                      matchLabels:
+                        app.kubernetes.io/name: agent
+                        app.kubernetes.io/component: aegra
+                ports:
+                  - port: 6379
+                    protocol: TCP
   destination:
     server: https://kubernetes.default.svc
     namespace: agent
