@@ -20,6 +20,7 @@ import {
   chartValueFileArgs,
   extraResourceProbes,
   patchResources,
+  selectApplicationSource,
   usesObjectOnlyResources,
 } from "./vendor.ts";
 
@@ -358,6 +359,36 @@ describe("Helm vendor manager", () => {
     await expect(extractPackageFile(catalog)).rejects.toThrow(
       "Unknown Helm vendor profile",
     );
+  });
+
+  it("selects the matching chart source from single-source and multi-source Applications", () => {
+    const single = {
+      metadata: { name: "demo" },
+      spec: {
+        destination: { namespace: "demo" },
+        source: { path: "helm/group/demo-1.10.0", helm: { releaseName: "demo" } },
+      },
+    };
+    expect(selectApplicationSource(single, "helm/group/demo-")).toEqual(
+      single.spec.source,
+    );
+
+    const multi = {
+      metadata: { name: "agent" },
+      spec: {
+        destination: { namespace: "agent" },
+        sources: [
+          { path: "helm/agent/agent-0.2.23-build.1", helm: { releaseName: "agent" } },
+          { path: "helm/valkey/valkey-1.1.1", helm: { releaseName: "agent-valkey" } },
+        ],
+      },
+    };
+    expect(selectApplicationSource(multi, "helm/valkey/valkey-")).toEqual(
+      multi.spec.sources[1],
+    );
+    expect(() =>
+      selectApplicationSource(multi, "helm/missing/missing-"),
+    ).toThrow("Application does not point at this vendored chart");
   });
 
   it("rejects an existing release before running Helm", async () => {

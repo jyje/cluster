@@ -56,6 +56,9 @@ repositories:
   versity:
     type: oci
     url: oci://ghcr.io/versity/versitygw/charts
+  valkey:
+    type: http
+    url: https://valkey.io/valkey-helm
 
 charts:
   airflow:
@@ -197,3 +200,9 @@ charts:
     chart: argo-workflows
     applications:
       - clusters/r4spi/apps/argo-workflows.yaml
+  valkey:
+    repository: valkey
+    group: valkey
+    chart: valkey
+    applications:
+      - clusters/r4spi/apps/agent.yaml

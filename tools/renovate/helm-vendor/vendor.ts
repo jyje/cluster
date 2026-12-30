@@ -39,22 +39,42 @@ const generatedValues = [
   "",
 ].join("\n");
 
+const applicationSourceSchema = z.object({
+  path: z.string(),
+  helm: z
+    .strictObject({
+      releaseName: z.string().optional(),
+      valueFiles: z.array(z.string()).optional(),
+      valuesObject: z.record(z.string(), z.unknown()).optional(),
+    })
+    .optional(),
+});
 const applicationSchema = z.object({
   metadata: z.object({ name: z.string() }),
   spec: z.object({
     destination: z.object({ namespace: z.string() }),
-    source: z.object({
-      path: z.string(),
-      helm: z
-        .strictObject({
-          releaseName: z.string().optional(),
-          valueFiles: z.array(z.string()).optional(),
-          valuesObject: z.record(z.string(), z.unknown()).optional(),
-        })
-        .optional(),
-    }),
+    source: applicationSourceSchema.optional(),
+    sources: z.array(applicationSourceSchema).optional(),
   }),
 });
+
+export function selectApplicationSource(
+  app: z.infer<typeof applicationSchema>,
+  prefix: string,
+): z.infer<typeof applicationSourceSchema> {
+  const candidates = app.spec.source
+    ? [app.spec.source]
+    : (app.spec.sources ?? []);
+  const matches = candidates.filter(
+    (candidate) =>
+      candidate.path.startsWith(prefix) &&
+      valid(candidate.path.slice(prefix.length)) !== null,
+  );
+  if (matches.length !== 1) {
+    throw new Error("Application does not point at this vendored chart");
+  }
+  return matches[0];
+}
 const metadataSchema = z.object({
   name: z.string(),
   version: z.string(),
@@ -310,12 +330,10 @@ async function verifyApplication(
   const app = parseYaml(content, { customSchema: applicationSchema })[0];
   const prefix =
     "helm/" + chart.group + "/" + (chart.directoryName ?? chart.chart) + "-";
-  const deployed = app.spec.source.path;
-  if (!deployed.startsWith(prefix) || !valid(deployed.slice(prefix.length))) {
-    throw new Error("Application does not point at this vendored chart");
-  }
+  const source = selectApplicationSource(app, prefix);
+  const deployed = source.path;
   const previous = join(GlobalConfig.get("localDir"), deployed);
-  const config = app.spec.source.helm;
+  const config = source.helm;
   const values = config?.valuesObject ?? {};
   const valuesPath = join(stage, "application-values.json");
   const namespace = app.spec.destination.namespace;
