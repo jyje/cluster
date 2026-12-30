@@ -29,14 +29,17 @@ LiteLLM allows single sign-on for up to 5 users without an Enterprise license. U
 
 ## Fallback sign-in
 
-The local UI account stays. Its name and password are in the Secret `litellm-creds`:
+Static environment credential sign-in (`UI_USERNAME`/`UI_PASSWORD` and the master-key UI fallback at `/fallback/login`) is disabled through `general_settings.disable_env_credential_login: true` in `clusters/r4spi/apps/litellm.yaml`.
+
+If authentik is unreachable:
+
+- API calls with `PROXY_MASTER_KEY` (stored in Secret `litellm-creds`) and existing virtual keys keep working.
+- For emergency UI access, temporarily set `general_settings.disable_env_credential_login: false` in `clusters/r4spi/apps/litellm.yaml` and sign in at `https://litellm.app.jyje.online/fallback/login` with the credentials from `litellm-creds`:
 
 ```bash
 kubectl -n ollama-system get secret litellm-creds -o jsonpath='{.data.litellm\.ui-username}' | base64 -d
 kubectl -n ollama-system get secret litellm-creds -o jsonpath='{.data.litellm\.ui-password}' | base64 -d
 ```
-
-With SSO on, the sign-in page goes to authentik. Open `https://litellm.app.jyje.online/fallback/login` to use the local account.
 
 ## Rotating the client secret
 
@@ -45,5 +48,5 @@ Seal the same new value into both `authentik-litellm-oidc` and `litellm-oidc`, a
 ## Checks after a change
 
 1. Argo CD shows `authentik` and `litellm` as Synced and Healthy, and both LiteLLM Pods are Ready.
-2. Open the UI, sign in with the owner account, and check that the account is shown as an admin.
-3. An API call with an existing key still works.
+2. Open the UI, sign in with the owner account through authentik, and check that the account is shown as an admin.
+3. Environment credentials are rejected on `/fallback/login`, while an API call with an existing key still works.

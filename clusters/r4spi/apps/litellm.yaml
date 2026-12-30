@@ -274,6 +274,10 @@ spec:
             turn_off_message_logging: true
             callbacks:
               - inkling_attribution.hook
+          general_settings:
+            # Disable static UI_USERNAME/UI_PASSWORD and master-key UI sign-in;
+            # admins authenticate with personal accounts through authentik SSO.
+            disable_env_credential_login: true
         db:
           deployStandalone: false
           database: "litellm"

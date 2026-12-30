@@ -29,14 +29,17 @@ LiteLLM은 Enterprise 라이선스 없이는 SSO 사용자를 5명까지만 허�
 
 ## 예비 로그인
 
-로컬 UI 계정은 남아 있습니다. 이름과 비밀번호는 Secret `litellm-creds`에 있습니다.
+정적 환경변수 자격 증명 로그인(`UI_USERNAME`/`UI_PASSWORD` 및 `/fallback/login`의 마스터 키 UI 로그인)은 `clusters/r4spi/apps/litellm.yaml`의 `general_settings.disable_env_credential_login: true` 설정으로 비활성화되어 있습니다.
+
+authentik에 접속할 수 없을 때는 다음과 같이 대응합니다.
+
+- Secret `litellm-creds`의 `PROXY_MASTER_KEY`와 기존 가상 키를 이용한 API 호출은 그대로 동작합니다.
+- 비상 UI 접속이 필요하면 `clusters/r4spi/apps/litellm.yaml`에서 `general_settings.disable_env_credential_login: false`로 임시 변경한 뒤, `litellm-creds`의 자격 증명으로 `https://litellm.app.jyje.online/fallback/login`에 로그인합니다.
 
 ```bash
 kubectl -n ollama-system get secret litellm-creds -o jsonpath='{.data.litellm\.ui-username}' | base64 -d
 kubectl -n ollama-system get secret litellm-creds -o jsonpath='{.data.litellm\.ui-password}' | base64 -d
 ```
-
-SSO를 켜면 로그인 화면이 authentik으로 이동합니다. 로컬 계정을 쓰려면 `https://litellm.app.jyje.online/fallback/login`을 엽니다.
 
 ## 클라이언트 시크릿 교체
 
@@ -45,5 +48,5 @@ SSO를 켜면 로그인 화면이 authentik으로 이동합니다. 로컬 계정
 ## 변경 후 확인
 
 1. Argo CD에서 `authentik`과 `litellm`이 Synced, Healthy이고 LiteLLM 파드 2개가 Ready입니다.
-2. 화면을 열어 소유자 계정으로 로그인하고, 계정이 관리자로 표시되는지 확인합니다.
-3. 기존 키로 API 호출이 여전히 됩니다.
+2. 화면을 열어 authentik 소유자 계정으로 로그인하고, 계정이 관리자로 표시되는지 확인합니다.
+3. `/fallback/login`에서 환경변수 자격 증명이 거부되고, 기존 키로 API 호출은 여전히 됩니다.
