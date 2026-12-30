@@ -149,6 +149,62 @@ spec:
               litellm_params:
                 model: "github_copilot/gpt-4o"
 
+            # ChatGPT subscription models (Codex)
+            # These use the owner's ChatGPT plan, not an OpenAI API key. The
+            # `chatgpt/` prefix keeps them apart from `nvidia/*` (NIM) and
+            # `copilot-*`. LiteLLM reads the login from
+            # $CHATGPT_TOKEN_DIR/auth.json, so there is no api_key here. See
+            # docs/operations/litellm-chatgpt-subscription.md.
+            # - mode: responses is required. The backend only speaks the
+            #   Responses API, and LiteLLM bridges /chat/completions to it.
+            # - additional_drop_params: these are reasoning models, and LiteLLM
+            #   fails a request that sets a custom temperature or top_p. Output
+            #   token limits do work (verified), so they are not dropped.
+            # - max_input_tokens: context_window from the model list of the
+            #   Codex backend (2026-12-27), read with the owner's plan. The
+            #   list also gives max_context_window 872000 for all four, but the
+            #   default is used here because long prompts use up the plan faster.
+            -
+              model_name: "chatgpt/gpt-6-luna"
+              litellm_params:
+                model: "chatgpt/gpt-6-luna"
+                additional_drop_params:
+                  - temperature
+                  - top_p
+              model_info:
+                mode: responses
+                max_input_tokens: 272000
+            -
+              model_name: "chatgpt/gpt-6.1-terra"
+              litellm_params:
+                model: "chatgpt/gpt-6.1-terra"
+                additional_drop_params:
+                  - temperature
+                  - top_p
+              model_info:
+                mode: responses
+                max_input_tokens: 500000
+            -
+              model_name: "chatgpt/gpt-6.2-sol"
+              litellm_params:
+                model: "chatgpt/gpt-6.2-sol"
+                additional_drop_params:
+                  - temperature
+                  - top_p
+              model_info:
+                mode: responses
+                max_input_tokens: 500000
+            -
+              model_name: "chatgpt/gpt-6.3-astra"
+              litellm_params:
+                model: "chatgpt/gpt-6.3-astra"
+                additional_drop_params:
+                  - temperature
+                  - top_p
+              model_info:
+                mode: responses
+                max_input_tokens: 272000
+
             # Image Models
             -
               model_name: "qwen/qwen-image-edit"
@@ -318,6 +374,13 @@ spec:
           # and writes its short-lived `api-key.json` cache (must be writable).
           - name: GITHUB_COPILOT_TOKEN_DIR
             value: /copilot-auth
+          # Directory where the chatgpt provider reads and refreshes `auth.json`.
+          - name: CHATGPT_TOKEN_DIR
+            value: /chatgpt-auth
+          # Replaces the long Codex CLI prompt that the chatgpt provider puts in
+          # front of every request.
+          - name: CHATGPT_DEFAULT_INSTRUCTIONS
+            value: "Follow the instructions given in this conversation."
 
         # GitHub Copilot (June) token: the long-lived token from litellm-creds
         # (`github.token`) is mounted directly as the read-only `access-token`
@@ -336,6 +399,11 @@ spec:
               items:
                 - key: github.token
                   path: access-token
+          # Shared by all replicas: refresh tokens work only once, so separate
+          # copies of auth.json would break each other at the first refresh.
+          - name: chatgpt-auth
+            persistentVolumeClaim:
+              claimName: litellm-chatgpt-auth
         volumeMounts:
           - name: inkling-attribution
             mountPath: /etc/litellm/inkling_attribution.py
@@ -347,8 +415,23 @@ spec:
             mountPath: /copilot-auth/access-token
             subPath: access-token
             readOnly: true
+          - name: chatgpt-auth
+            mountPath: /chatgpt-auth
 
         extraResources:
+          # Login of the ChatGPT subscription (auth.json). LiteLLM rewrites the
+          # file when it refreshes the token, so it cannot come from a Secret.
+          - apiVersion: v1
+            kind: PersistentVolumeClaim
+            metadata:
+              name: litellm-chatgpt-auth
+            spec:
+              accessModes:
+                - ReadWriteMany
+              storageClassName: subdir-usb
+              resources:
+                requests:
+                  storage: 10Mi
           # Bump the ConfigMap name and volume reference together when changing the hook.
           - apiVersion: v1
             kind: ConfigMap
