@@ -278,6 +278,11 @@ spec:
             # Disable static UI_USERNAME/UI_PASSWORD and master-key UI sign-in;
             # admins authenticate with personal accounts through authentik SSO.
             disable_env_credential_login: true
+            # Cross-replica coordination store for rate limits, budgets, and locks.
+            coordination_redis:
+              host: os.environ/REDIS_HOST
+              port: os.environ/REDIS_PORT
+              password: os.environ/REDIS_PASSWORD
         db:
           deployStandalone: false
           database: "litellm"
@@ -385,6 +390,16 @@ spec:
           # front of every request.
           - name: CHATGPT_DEFAULT_INSTRUCTIONS
             value: "Follow the instructions given in this conversation."
+          # Coordination Valkey instance (clusters/r4spi/apps/litellm-valkey.yaml).
+          - name: REDIS_HOST
+            value: "litellm-valkey"
+          - name: REDIS_PORT
+            value: "6379"
+          - name: REDIS_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: litellm-valkey-auth
+                key: auth
 
         # GitHub Copilot (June) token: the long-lived token from litellm-creds
         # (`github.token`) is mounted directly as the read-only `access-token`

@@ -1,0 +1,75 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: litellm-valkey
+spec:
+  project: ai
+  source:
+    repoURL: https://github.com/jyje/cluster
+    targetRevision: main
+    path: helm/valkey/valkey-1.1.1
+    helm:
+      valueFiles:
+        - values.yaml
+      valuesObject:
+        # Memory-only Valkey coordination store for LiteLLM replicas (shared
+        # rate limits, budgets, locks, and cache invalidation; #452). Kept on
+        # emptyDir with snapshots disabled so it writes nothing to cluster disks.
+        fullnameOverride: litellm-valkey
+        persistence:
+          enabled: false
+        extraConfig: |
+          save ""
+          appendonly no
+        auth:
+          enabled: true
+          usersExistingSecret: litellm-valkey-auth
+          aclUsers:
+            default:
+              permissions: "~* &* +@all"
+              passwordKey: auth
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            memory: 128Mi
+        networkPolicy:
+          enabled: true
+          allowExternal: false
+          allowExternalEgress: false
+          # Only LiteLLM proxy pods may reach the coordination store.
+          extraIngress:
+            - from:
+                - podSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: litellm
+                      app.kubernetes.io/instance: litellm
+              ports:
+                - port: 6379
+                  protocol: TCP
+        extraResources:
+          - apiVersion: bitnami.com/v1alpha1
+            kind: SealedSecret
+            metadata:
+              name: litellm-valkey-auth
+              namespace: "{{ .Release.Namespace }}"
+              annotations:
+                argocd.argoproj.io/sync-wave: "-1"
+            spec:
+              encryptedData:
+                auth: AgDb87B0UuF0qTGcxFo7D09Nt8STU6IVpSmiwZ+62VuvrhqGkqOjdvwVQYnhQ3IdBxW0JDNfNEUDogi6h0plUQ/vfhUR+KesVKQgopClnva+QK4jFrQnRBtPkKmA736wdGyA2DR39ok5d7oJdOhwS39hNVyDS1Qjd8PaMlRJSpJvCJ2Z+y9twIdqaiDJ3zmUh0wF43/hgH5CCWHxTHEn3PbKHp9ewDSIpD/YlA094lg7i4CasN7zJsrDDuZBUIDR0stMQs0j2OT1d24nqzmSzYzE6dpKAJf99mbotVmoZvHaBh+mTaMogXkTy4Mu3ts0Zz4gAqKOfHcfqsQkduNQ7jeCpW8JegFEkMVRWo8o8X2cq3DO2ECfchmeUMhRBu/a6pF70WG4arRhthtzmJtOnOytj90pn9Gz3hWeadApMyIKXQ2rEaQhMoiJaNYYtyeUD5DOA/wHzsnDVI97q18vLQYPEo0wL2ZevXCit9ZBa95HvuMeudpyhCtaffl2FgWwtr0ZVV8x1+BpgVG2y93yAwS4Pl319WuTrt6dA4itggtD1IFUuiSzAZumRBE670nULTh0EhigyCoZKGQW5kcfFU3x58bdQlT7diIhwnkpxdqngX0caOubMAmG9cE1RFsTq3ngI+i5VNG8X2DLGO95rcYuHK9av29iLrmKPY2MB07uMnbIQvJlbsRXq1M4ucju7nFXOZa8h1QRqR589NF0Dh0pBdeWfHWdd8CGihle0woXFw==
+              template:
+                metadata:
+                  name: litellm-valkey-auth
+                  namespace: "{{ .Release.Namespace }}"
+                type: Opaque
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ollama-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
