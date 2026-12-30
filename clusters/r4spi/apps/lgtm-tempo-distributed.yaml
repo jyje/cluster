@@ -14,6 +14,11 @@ spec:
       valuesObject:
         ingester:
           replicas: 1
+          # Match the single-replica ingester StatefulSet so writes and queries
+          # do not fail with "too many unhealthy instances in the ring" against
+          # the chart's default replication_factor of 3.
+          config:
+            replication_factor: 1
           persistence:
             enabled: true
             storageClass: subdir-usb
