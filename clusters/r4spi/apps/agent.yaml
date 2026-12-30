@@ -57,9 +57,13 @@ spec:
           api:
             envSecret: agent-auth
             # Disable local runtime execution and remote backend switching in
-            # the cluster deployment.
+            # the cluster deployment, and export OTLP/HTTP traces to in-cluster
+            # Tempo with W3C traceparent propagation into Aegra.
             env:
               AGENT_DEPLOYMENT_PROFILE: "cloud"
+              AGENT_FORWARD_TRACE_CONTEXT: "1"
+              OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "http://tempo-distributed-distributor.observability.svc.cluster.local:4318/v1/traces"
+              OTEL_SERVICE_NAME: "agent-api"
             resources:
               requests:
                 cpu: 50m
@@ -68,6 +72,9 @@ spec:
                 memory: 768Mi
           aegra:
             envSecret: agent-llm
+            env:
+              OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "http://tempo-distributed-distributor.observability.svc.cluster.local:4318/v1/traces"
+              OTEL_SERVICE_NAME: "agent-aegra"
             resources:
               requests:
                 cpu: 50m
