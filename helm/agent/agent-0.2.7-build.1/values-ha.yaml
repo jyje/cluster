@@ -1,5 +1,0 @@
-# Attach existing highly available datastores through stable writer endpoints.
-# Create the Secret in the release namespace before installing.
-local:
-  enabled: false
-connectionSecret: agent-ha-connections
