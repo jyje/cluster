@@ -12,7 +12,7 @@ spec:
   sources:
     - repoURL: https://github.com/jyje/cluster
       targetRevision: main
-      path: helm/agent/agent-0.2.23-build.1
+      path: helm/agent/agent-0.2.24-build.1
       helm:
         releaseName: agent
         valuesObject:
@@ -54,6 +54,11 @@ spec:
             clientId: agent
             redirectUri: https://agent.app.jyje.online/api/auth/oidc/callback
             label: authentik
+          # Visitors can look around without an account. Their runs stay in the
+          # memory of the agent-guest pod, which uses the offline model, gets no
+          # Secret and may open no connections, so it cannot reach the database.
+          guest:
+            enabled: true
           api:
             envSecret: agent-auth
             # Disable local runtime execution and remote backend switching in
