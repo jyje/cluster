@@ -1,0 +1,19 @@
+{{- $imageTag := (tpl (toString .Values.image.tag) .) | default .Chart.AppVersion -}}
+{{- if contains "-distroless" $imageTag -}}
+  {{- range $name, $value := .Values.env -}}
+    {{- $envName := tpl $name $ -}}
+    {{- if regexMatch "^GF_.+__FILE$" $envName -}}
+      {{- $replacementName := trimSuffix "__FILE" $envName -}}
+      {{- $filePath := tpl (print $value) $ -}}
+      {{- fail (printf "%s is not supported with the distroless Grafana image because it depends on /run.sh. Keep the secret mounted and, under env, replace %s: %s with %s: $__file{%s}, or select a non-distroless image tag." $envName $envName $filePath $replacementName $filePath) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- range $type := list "alerts" "dashboards" "datasources" "notifiers" "plugins" "repositories" -}}
+  {{- $cfg := index $.Values.sidecar $type -}}
+  {{- range $name := concat (keys ($cfg.env | default dict)) (keys ($cfg.envValueFrom | default dict)) -}}
+    {{- if has (tpl $name $) (list "REQ_USERNAME" "REQ_PASSWORD" "REQ_USERNAME_FILE" "REQ_PASSWORD_FILE") -}}
+      {{- fail (printf "sidecar.%s: %s is not supported. k8s-sidecar sends it with every request, including downloads of *.url keys, which leaks the credentials. Pass the Grafana admin credentials as GRAFANA_API_USERNAME and GRAFANA_API_PASSWORD instead." $type (tpl $name $)) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
