@@ -41,6 +41,17 @@ class DeploymentOrderTest(unittest.TestCase):
         self.assertGreater(order["demo-1.0.0"], order["demo-2.0.0"])
         self.assertNotIn("demo-3.0.0", order)
 
+    def test_chart_subpath_normalizes_to_chart_root(self):
+        self.assertEqual(
+            prune.referenced_directory("    path: helm/demo/demo-2.0.0/crd-manifests"),
+            "helm/demo/demo-2.0.0",
+        )
+        order = prune.deployment_order([
+            "+    path: helm/demo/demo-2.0.0/crd-manifests",
+        ])
+        self.assertIn("demo-2.0.0", order)
+        self.assertNotIn("crd-manifests", order)
+
 
 class SelectRemovalsTest(unittest.TestCase):
     def test_keeps_three_latest_deployments_and_pending_versions(self):

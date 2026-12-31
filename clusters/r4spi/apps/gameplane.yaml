@@ -7,15 +7,22 @@ spec:
   source:
     repoURL: https://github.com/jyje/cluster
     targetRevision: main
-    path: helm/gameplane/gameplane-0.4.0
+    path: helm/gameplane/gameplane-0.5.0
     helm:
+      skipCrds: true
       valuesObject:
+        argoCD:
+          enabled: true
         crds:
-          # Argo CD syncs the CRDs with the chart (server-side apply, see
-          # syncOptions), so the pre-upgrade hook Job that applies them is not
-          # needed.
+          # The sibling gameplane-crds Application owns the 9 CRDs via
+          # ServerSideApply, so the pre-upgrade hook Job is not needed.
           autoApply:
             enabled: false
+        podSecurity:
+          # Keep 0.4.0 behavior during the 0.5.0 upgrade so the running
+          # Factorio workload (empty container securityContext) is not
+          # disrupted; revisit Restricted PSA separately after verifying 0.5.0.
+          enforceRestricted: false
         api:
           # Anonymous usage telemetry is on by default. Turn it off for good.
           telemetry:
