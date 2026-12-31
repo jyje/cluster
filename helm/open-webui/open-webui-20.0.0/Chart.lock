@@ -1,0 +1,12 @@
+dependencies:
+- name: ollama
+  repository: https://otwld.github.io/ollama-helm/
+  version: 1.79.0
+- name: tika
+  repository: https://apache.jfrog.io/artifactory/tika
+  version: 3.2.2
+- name: terminals
+  repository: https://helm.openwebui.com
+  version: 0.7.0
+digest: sha256:f9ecb2da7dc1408eac19829c90afbcdbcff153581f8708b89bc12827428c0356
+generated: "2026-12-29T18:27:58.245164-07:00"
