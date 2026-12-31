@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gameplane-crds
+  annotations:
+    # Sync CRDs before the gameplane workload Application.
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  project: base
+  source:
+    repoURL: https://github.com/jyje/cluster
+    targetRevision: main
+    path: helm/gameplane/gameplane-0.5.0/crd-manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: gameplane-system
+  syncPolicy:
+    automated: {}
+    syncOptions:
+      # CRD schemas are too large for the client-side apply annotation.
+      - ServerSideApply=true

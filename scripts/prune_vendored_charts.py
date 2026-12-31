@@ -42,7 +42,10 @@ def version_key(version):
 
 def referenced_directory(line):
     match = PATH_LINE.match(line)
-    return match.group(1).rstrip("/") if match else None
+    if not match:
+        return None
+    parts = match.group(1).rstrip("/").split("/")
+    return "/".join(parts[:3])
 
 
 def deployment_order(log_lines):
