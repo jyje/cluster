@@ -58,6 +58,11 @@ spec:
             default: nvidia/nemotron-3.5-lightning-30b-a3b
           terminal:
             backend: local
+          # The PVC uses NFS (subdir-usb). SQLite WAL shared-memory (-shm)
+          # locks stall over NFS and saturate the FastAPI worker pool, so use
+          # delete journaling per Hermes's network-filesystem guidance.
+          database:
+            journal_mode: delete
           # The gateway Webapp (port 9120) serves the browser workspace, Hermes
           # Desktop and the Hermes Mobile app. It replaces the deprecated
           # dashboard on the same host, so the authentik redirect URI
@@ -149,8 +154,8 @@ spec:
               name: hermes-henry-inkling-creds
         extraInitContainers:
           # Bootstrap preserves the writable config. Reconcile only the keys
-          # this Application owns: the Inkling provider and the Webapp
-          # listener with its trusted proxies.
+          # this Application owns: the Inkling provider, SQLite journal mode,
+          # and the Webapp listener with its trusted proxies.
           # Keep this image on the chart's appVersion.
           - name: reconcile-config
             image: nousresearch/hermes-agent:v1.1.1
@@ -172,6 +177,7 @@ spec:
 
                 OWNED = (
                     ("providers", "litellm-inkling"),
+                    ("database", "journal_mode"),
                     ("webapp",),
                     ("dashboard", "trusted_proxies"),
                 )
