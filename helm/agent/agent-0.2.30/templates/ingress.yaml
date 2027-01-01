@@ -1,0 +1,44 @@
+{{- if .Values.ingress.enabled }}
+{{- if not .Values.web.enabled }}
+{{- fail "ingress.enabled requires web.enabled" }}
+{{- end }}
+{{- $fullname := include "agent.fullname" . }}
+{{- $ingress := .Values.ingress }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $fullname }}
+  labels:
+    {{- include "agent.commonLabels" . | nindent 4 }}
+    {{- with $ingress.labels }}
+    {{- tpl (toYaml .) $ | nindent 4 }}
+    {{- end }}
+  {{- with $ingress.annotations }}
+  annotations:
+    {{- tpl (toYaml .) $ | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with $ingress.className }}
+  ingressClassName: {{ . | quote }}
+  {{- end }}
+  {{- with $ingress.tls }}
+  tls:
+    {{- tpl (toYaml .) $ | nindent 4 }}
+  {{- end }}
+  rules:
+    {{- range $host := $ingress.hosts }}
+    - host: {{ tpl $host.host $ | quote }}
+      http:
+        paths:
+          {{- $paths := $host.paths | default (list (dict "path" "/" "pathType" "Prefix")) }}
+          {{- range $paths }}
+          - path: {{ .path | default "/" | quote }}
+            pathType: {{ .pathType | default "Prefix" }}
+            backend:
+              service:
+                name: {{ $fullname }}-web
+                port:
+                  name: http
+          {{- end }}
+    {{- end }}
+{{- end }}
