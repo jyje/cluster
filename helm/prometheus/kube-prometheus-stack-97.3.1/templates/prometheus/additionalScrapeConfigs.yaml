@@ -1,0 +1,30 @@
+{{- if and .Values.prometheus.enabled .Values.prometheus.prometheusSpec.additionalScrapeConfigs }}
+{{- $configs := .Values.prometheus.prometheusSpec.additionalScrapeConfigs }}
+{{- if kindIs "map" $configs }}
+{{- $jobs := list }}
+{{- range $name, $job := $configs }}
+{{- if ne $job nil }}
+{{- $job = set (deepCopy $job) "job_name" ($job.job_name | default $name) }}
+{{- $jobs = append $jobs $job }}
+{{- end }}
+{{- end }}
+{{- $configs = $jobs }}
+{{- end }}
+{{- if not (kindIs "string" $configs) }}
+{{- $configs = toYaml $configs }}
+{{- end }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ template "kube-prometheus-stack.fullname" . }}-prometheus-scrape-confg
+  namespace: {{ template "kube-prometheus-stack.namespace" . }}
+{{- if .Values.prometheus.prometheusSpec.additionalPrometheusSecretsAnnotations }}
+  annotations:
+{{ toYaml .Values.prometheus.prometheusSpec.additionalPrometheusSecretsAnnotations | indent 4 }}
+{{- end }}
+  labels:
+    app: {{ template "kube-prometheus-stack.name" . }}-prometheus-scrape-confg
+{{ include "kube-prometheus-stack.labels" . | indent 4 }}
+data:
+  additional-scrape-configs.yaml: {{ tpl $configs $ | b64enc | quote }}
+{{- end }}
