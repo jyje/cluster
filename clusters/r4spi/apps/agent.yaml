@@ -12,7 +12,7 @@ spec:
   sources:
     - repoURL: https://github.com/jyje/cluster
       targetRevision: main
-      path: helm/agent/agent-0.2.26
+      path: helm/agent/agent-0.2.27
       helm:
         releaseName: agent
         valuesObject:
@@ -45,7 +45,9 @@ spec:
           llm:
             baseUrl: http://litellm.ollama-system.svc.cluster.local:4000/v1
             defaultModel: nvidia/nemotron-3.5-lightning-30b-a3b
-          # Sign-in through authentik, next to the access tokens. authentik
+          # Sign-in through authentik. Access-token authentication is disabled
+          # server-side via AGENT_TOKEN_AUTH_ENABLED=false so only OIDC and the
+          # isolated guest view are available on the public site. authentik
           # decides who gets in, by group. Keep allowedUsers empty: authentik
           # sends email_verified: false, so any entry would refuse everyone.
           oidc:
@@ -67,6 +69,7 @@ spec:
             env:
               AGENT_DEPLOYMENT_PROFILE: "cloud"
               AGENT_FORWARD_TRACE_CONTEXT: "1"
+              AGENT_TOKEN_AUTH_ENABLED: "false"
               OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "http://tempo-distributed-distributor.observability.svc.cluster.local:4318/v1/traces"
               OTEL_SERVICE_NAME: "agent-api"
             resources:
