@@ -26,6 +26,25 @@
 kubectl -n agent rollout restart deployment/agent-api
 ```
 
+## 블루프린트 이름 바꾸기
+
+git 변경으로 제공자와 애플리케이션의 이름은 바뀝니다. authentik의 Blueprints 목록 이름은 바뀌지 않는데, 파일을 처음 발견했을 때의 이름을 계속 쓰기 때문입니다. 이 부분만 운영 데이터베이스에서 직접 고칩니다.
+
+```bash
+kubectl -n authentik exec -i deployment/authentik-worker -- ak shell <<'PY'
+from authentik.blueprints.models import BlueprintInstance
+instance = BlueprintInstance.objects.get(path__endswith="<file>.yaml", name="<old name>")
+instance.name = "<new name>"
+instance.save(update_fields=["name"])
+PY
+```
+
+```bash
+kubectl -n authentik rollout restart deployment/authentik-server deployment/authentik-worker
+```
+
+새 이름을 적용하는 데 재시작이 필요하지는 않습니다. 다시 발견한 뒤에도 이름이 유지되는지 확인하려는 것입니다.
+
 ## 변경 후 확인
 
 1. Argo CD에서 `authentik`, `agent-secrets`, `agent`가 Synced, Healthy이고 파드가 Ready입니다.
