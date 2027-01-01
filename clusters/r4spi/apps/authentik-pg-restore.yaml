@@ -1,0 +1,147 @@
+# Temporary: restores the authentik-pg backup into a separate database on the local
+# disk of one node, to prove that it can be read to the end. Nothing connects to it.
+# Remove it after the check, and then also the directory on the node.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: authentik-pg-restore
+  # Deleting this Application also deletes the temporary database, but not the files
+  # in the directory below.
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: base
+  source:
+    repoURL: https://github.com/jyje/cluster
+    targetRevision: main
+    path: helm/jyje/manifest-group-0.1.0
+    helm:
+      valuesObject:
+        manifests:
+          # Only for this test. Every other volume stays on the default StorageClass.
+          - apiVersion: storage.k8s.io/v1
+            kind: StorageClass
+            metadata:
+              name: authentik-pg-restore-local
+              annotations:
+                argocd.argoproj.io/sync-wave: "-2"
+            provisioner: kubernetes.io/no-provisioner
+            volumeBindingMode: WaitForFirstConsumer
+            reclaimPolicy: Retain
+
+          # A local volume needs a directory that already exists, and the kubelet
+          # creates it for this Pod. It has to run on the node of the volume.
+          - apiVersion: batch/v1
+            kind: Job
+            metadata:
+              name: authentik-pg-restore-directory
+              namespace: "{{ .Release.Namespace }}"
+              annotations:
+                argocd.argoproj.io/sync-wave: "-2"
+            spec:
+              backoffLimit: 2
+              template:
+                spec:
+                  restartPolicy: Never
+                  automountServiceAccountToken: false
+                  nodeSelector:
+                    kubernetes.io/hostname: raspi-51
+                  securityContext:
+                    runAsNonRoot: true
+                    runAsUser: 26
+                    runAsGroup: 26
+                    seccompProfile:
+                      type: RuntimeDefault
+                  containers:
+                    - name: directory
+                      image: ghcr.io/cloudnative-pg/postgresql:18.3-system-trixie
+                      command: ["ls", "-ld", "/restore"]
+                      securityContext:
+                        allowPrivilegeEscalation: false
+                        readOnlyRootFilesystem: true
+                        capabilities:
+                          drop: ["ALL"]
+                      resources:
+                        requests:
+                          cpu: 10m
+                          memory: 16Mi
+                        limits:
+                          memory: 64Mi
+                      volumeMounts:
+                        - name: restore
+                          mountPath: /restore
+                          readOnly: true
+                  volumes:
+                    - name: restore
+                      hostPath:
+                        path: /var/lib/cnpg-restore-test/authentik-pg
+                        type: DirectoryOrCreate
+
+          - apiVersion: v1
+            kind: PersistentVolume
+            metadata:
+              name: authentik-pg-restore-local
+              annotations:
+                argocd.argoproj.io/sync-wave: "-1"
+            spec:
+              capacity:
+                storage: 2Gi
+              volumeMode: Filesystem
+              accessModes: ["ReadWriteOnce"]
+              persistentVolumeReclaimPolicy: Retain
+              storageClassName: authentik-pg-restore-local
+              local:
+                path: /var/lib/cnpg-restore-test/authentik-pg
+              # A local disk belongs to one node, so the database runs there too.
+              nodeAffinity:
+                required:
+                  nodeSelectorTerms:
+                    - matchExpressions:
+                        - key: kubernetes.io/hostname
+                          operator: In
+                          values: ["raspi-51"]
+
+          - apiVersion: postgresql.cnpg.io/v1
+            kind: Cluster
+            metadata:
+              name: authentik-pg-restore
+              namespace: "{{ .Release.Namespace }}"
+            spec:
+              instances: 1
+              imageName: ghcr.io/cloudnative-pg/postgresql:18.3-system-trixie
+              enablePDB: false
+              storage:
+                storageClass: authentik-pg-restore-local
+                size: 2Gi
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  memory: 512Mi
+              postgresql:
+                parameters:
+                  # Only for this throwaway copy: fewer flushes to the disk that the
+                  # node itself also runs on.
+                  fsync: "off"
+              bootstrap:
+                recovery:
+                  source: authentik-pg
+                  database: authentik
+                  owner: authentik
+              # Read only use of the backup. There is no `plugins` entry on purpose,
+              # so this database never writes to the backup location.
+              externalClusters:
+                - name: authentik-pg
+                  plugin:
+                    name: barman-cloud.cloudnative-pg.io
+                    parameters:
+                      barmanObjectName: authentik-pg-backup
+                      serverName: authentik-pg
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: authentik
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
