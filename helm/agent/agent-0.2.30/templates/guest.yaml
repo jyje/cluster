@@ -1,0 +1,106 @@
+{{- if .Values.guest.enabled }}
+{{- $config := .Values.guest }}
+{{- $name := printf "%s-guest" (include "agent.fullname" .) }}
+{{- $selector := include "agent.selector" (dict "root" . "component" "guest") }}
+{{- $labels := include "agent.labels" (dict "root" . "component" "guest") }}
+{{- $podAnnotations := merge (deepCopy ($config.podAnnotations | default dict)) (deepCopy (.Values.podAnnotations | default dict)) }}
+{{- $podLabels := merge (deepCopy ($config.podLabels | default dict)) (deepCopy (.Values.podLabels | default dict)) }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{ $labels | nindent 4 }}
+spec:
+  selector: {{ $selector | nindent 4 }}
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{ $labels | nindent 4 }}
+spec:
+  # Runs live in this pod's memory, so a second one could not answer for them.
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {{ $selector | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- $labels | nindent 8 }}
+        {{- with $podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with $podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      {{- with $config.nodeSelector | default .Values.nodeSelector }}
+      nodeSelector: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $config.tolerations | default .Values.tolerations }}
+      tolerations: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $config.affinity | default .Values.affinity }}
+      affinity: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: guest
+          image: {{ .Values.api.image | quote }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          resources: {{ $config.resources | toYaml | nindent 12 }}
+          ports:
+            - {name: http, containerPort: 8000}
+          # The server refuses to start when it gets a database, a Secret for sign-in or a trace exporter.
+          env:
+            - {name: AGENT_GUEST_SERVER, value: "1"}
+            - {name: AGENT_STATE_PATH, value: none}
+            - {name: AGENT_EXECUTION_MODE, value: local}
+            - {name: LLM_PROVIDER, value: fake}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 3
+            timeoutSeconds: 2
+          livenessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 10
+---
+# Only the API may call it, and it may call nothing.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  labels: {{ $labels | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{ $selector | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {{ include "agent.selector" (dict "root" . "component" "api") | nindent 14 }}
+      ports: [{protocol: TCP, port: http}]
+  egress: []
+{{- end }}
