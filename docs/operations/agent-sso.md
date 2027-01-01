@@ -26,6 +26,25 @@ Seal the same new value into both `authentik-agent-oidc` and `agent-auth`, and r
 kubectl -n agent rollout restart deployment/agent-api
 ```
 
+## Renaming the blueprint
+
+A change in git renames the provider and the application. It does not rename the entry in the authentik Blueprints list, because authentik keeps the name it saw when it first found the file. This is the one manual step, done against the live database:
+
+```bash
+kubectl -n authentik exec -i deployment/authentik-worker -- ak shell <<'PY'
+from authentik.blueprints.models import BlueprintInstance
+instance = BlueprintInstance.objects.get(path__endswith="<file>.yaml", name="<old name>")
+instance.name = "<new name>"
+instance.save(update_fields=["name"])
+PY
+```
+
+```bash
+kubectl -n authentik rollout restart deployment/authentik-server deployment/authentik-worker
+```
+
+The restart is not needed for the new name. It shows that the name survives a new discovery run.
+
 ## Checks after a change
 
 1. Argo CD shows `authentik`, `agent-secrets` and `agent` as Synced and Healthy, and the Pods are Ready.
