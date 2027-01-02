@@ -40,6 +40,7 @@ spec:
           configMaps:
             - authentik-rbac-groups
             - authentik-hermes-dashboard
+            - authentik-app-icons
 
         server:
           # Keep the SSO endpoint available if one server process is restarted.
@@ -303,6 +304,84 @@ spec:
                       order: 0
                     attrs:
                       group: !Find [authentik_core.group, [name, AuthentikAdmin]]
+
+          # Icons for the application dashboard. Most applications are declared in
+          # sealed blueprints, so their icons live here, in the open. Each entry
+          # only updates an application that already exists. Argo CD sets its own
+          # icon in its sealed blueprint.
+          - apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: authentik-app-icons
+            data:
+              app-icons.yaml: |
+                version: 1
+                metadata:
+                  name: Application icons
+                entries:
+                  - model: authentik_core.application
+                    identifiers:
+                      slug: agent
+                    conditions:
+                      - !Find [authentik_core.application, [slug, agent]]
+                    attrs:
+                      meta_icon: https://jyje.online/assets/icons/icon-192x192.png
+
+                  - model: authentik_core.application
+                    identifiers:
+                      slug: airflow
+                    conditions:
+                      - !Find [authentik_core.application, [slug, airflow]]
+                    attrs:
+                      meta_icon: https://raw.githubusercontent.com/apache/airflow-site/main/landing-pages/site/static/images/airflow-logo.svg
+
+                  - model: authentik_core.application
+                    identifiers:
+                      slug: argo-workflows
+                    conditions:
+                      - !Find [authentik_core.application, [slug, argo-workflows]]
+                    attrs:
+                      meta_icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/argo/icon/color/argo-icon-color.svg
+
+                  - model: authentik_core.application
+                    identifiers:
+                      slug: gameplane
+                    conditions:
+                      - !Find [authentik_core.application, [slug, gameplane]]
+                    attrs:
+                      meta_icon: https://gameplane.app.jyje.online/favicon.svg
+
+                  - model: authentik_core.application
+                    identifiers:
+                      slug: grafana
+                    conditions:
+                      - !Find [authentik_core.application, [slug, grafana]]
+                    attrs:
+                      meta_icon: https://grafana.com/static/img/menu/grafana2.svg
+
+                  - model: authentik_core.application
+                    identifiers:
+                      slug: hermes-henry
+                    conditions:
+                      - !Find [authentik_core.application, [slug, hermes-henry]]
+                    attrs:
+                      meta_icon: https://hermesagent.com/docs/img/logo.png
+
+                  - model: authentik_core.application
+                    identifiers:
+                      slug: litellm
+                    conditions:
+                      - !Find [authentik_core.application, [slug, litellm]]
+                    attrs:
+                      meta_icon: https://docs.litellm.ai/img/favicon.ico
+
+                  - model: authentik_core.application
+                    identifiers:
+                      slug: mungchilog
+                    conditions:
+                      - !Find [authentik_core.application, [slug, mungchilog]]
+                    attrs:
+                      meta_icon: https://raw.githubusercontent.com/jyje/mungchilog/prd/apps/web/public/pwa-512.png
 
           - apiVersion: postgresql.cnpg.io/v1
             kind: Cluster
