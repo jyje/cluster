@@ -275,13 +275,6 @@ spec:
                           url: "https://mungchilog.app.jyje.online"
                           type: "Ping"
                           endpoint: "https://mungchilog.app.jyje.online/healthz"
-                      - parameters:
-                          name: "Open WebUI (AI Chat)"
-                          logo: "https://docs.openwebui.com/images/logo.png"
-                          subtitle: "Interactive LLM with Ollama, OpenAI"
-                          tag: "open-webui #ollama #openai #gpt #llm"
-                          url: "https://llm.app.jyje.online"
-                          type: "Ping"
                   - parameters:
                       name: "2. Dashboards"
                       icon: "fas fa-chart-line"
