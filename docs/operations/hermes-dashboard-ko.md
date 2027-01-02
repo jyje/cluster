@@ -23,7 +23,7 @@ authentik 제공자를 쓰고 콜백도 같은
 
 Henry에 저장된 `config.yaml`은 덮어쓰지 않습니다. `reconcile-config` init
 container가 시작할 때마다 Application이 관리하는 키
-(`providers.litellm-inkling`, `webapp`, `dashboard.trusted_proxies`)만 써 넣습니다.
+(`database.journal_mode`, `webapp`, `dashboard.trusted_proxies`)만 써 넣습니다.
 
 ### Hermes Mobile 연결
 

@@ -10,7 +10,6 @@ LiteLLM은 내장 `chatgpt` 프로바이더로 소유자의 ChatGPT 요금제 �
 | --- | --- | --- |
 | `chatgpt/gpt-*` | `chatgpt` | ChatGPT 요금제 |
 | `nvidia/*` | `nvidia_nim` | NVIDIA NIM 키 |
-| `copilot-*` | `github_copilot` | GitHub Copilot 요금제 |
 
 클라이언트는 접두사를 포함한 전체 이름을 보내야 합니다. `gpt-6.2-sol`처럼 접두사가 없는 이름은 거부되며, 다른 프로바이더로 넘어가지 않습니다. 응답의 `model` 필드에는 접두사 없는 이름이 표시될 수 있습니다.
 

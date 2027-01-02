@@ -80,7 +80,7 @@ range, but they are generated pull request lists, so that is weak evidence.
 2. `/health/readiness` and `/health/liveliness` return 200.
 3. `/v1/models` lists every `model_name` in `model_list`.
 4. `/model/info` shows `max_input_tokens` for the entries that define it.
-5. One chat completion per provider path: NVIDIA NIM, Upstage, and the image and embedding models.
+5. One chat completion per provider path: NVIDIA NIM chat and embedding models, and the ChatGPT subscription models.
 6. The UI login works and the virtual keys page loads. Create a test key and delete it.
 7. After a completion, a row appears in the spend logs.
 8. Hermes Agent can still reach the proxy.
