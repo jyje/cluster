@@ -58,7 +58,7 @@ spec:
                 argocd.argoproj.io/sync-wave: "-1"
             spec:
               encryptedData:
-                auth: AgDb87B0UuF0qTGcxFo7D09Nt8STU6IVpSmiwZ+62VuvrhqGkqOjdvwVQYnhQ3IdBxW0JDNfNEUDogi6h0plUQ/vfhUR+KesVKQgopClnva+QK4jFrQnRBtPkKmA736wdGyA2DR39ok5d7oJdOhwS39hNVyDS1Qjd8PaMlRJSpJvCJ2Z+y9twIdqaiDJ3zmUh0wF43/hgH5CCWHxTHEn3PbKHp9ewDSIpD/YlA094lg7i4CasN7zJsrDDuZBUIDR0stMQs0j2OT1d24nqzmSzYzE6dpKAJf99mbotVmoZvHaBh+mTaMogXkTy4Mu3ts0Zz4gAqKOfHcfqsQkduNQ7jeCpW8JegFEkMVRWo8o8X2cq3DO2ECfchmeUMhRBu/a6pF70WG4arRhthtzmJtOnOytj90pn9Gz3hWeadApMyIKXQ2rEaQhMoiJaNYYtyeUD5DOA/wHzsnDVI97q18vLQYPEo0wL2ZevXCit9ZBa95HvuMeudpyhCtaffl2FgWwtr0ZVV8x1+BpgVG2y93yAwS4Pl319WuTrt6dA4itggtD1IFUuiSzAZumRBE670nULTh0EhigyCoZKGQW5kcfFU3x58bdQlT7diIhwnkpxdqngX0caOubMAmG9cE1RFsTq3ngI+i5VNG8X2DLGO95rcYuHK9av29iLrmKPY2MB07uMnbIQvJlbsRXq1M4ucju7nFXOZa8h1QRqR589NF0Dh0pBdeWfHWdd8CGihle0woXFw==
+                auth: AgCuu0CYO+m1gCqe6lQTfRlVXmGn9tJFaUzql3otiVfhH9KXPalkHiPAVAWuvzQCVxbKwZH5D4xKZ/LoPF2IxFBjd7+CeXNOA+SDPdAjkdksW6ZSd+JkqkihScdVDis+cWzLvOTJtSouRmTw1eWaETtxAgO5TVgPPFgADVPUw6O27xs6iGSGh+0DmaUg6IrdlDty5KXvi/wAg/Z1NVopt/IzHQVxPnKZzUldURYEWQvxVV6ERmATcdx2ruwjj18KtsIA0Yufl7RGiVGxCeTBVpT6FEvJErrF6gekT/kr2y/uz7mN9GaRSwT+6k19KV6Y6ypzRnNTR7Hi6G6o919iTZDwatT9aDXO85GXEMyEdapJZVkA/PmqOy9ouBwgnzzjFgYCqWSS1VkBkHv3iI59viWmFDH4Heeo327vYW49BWxgHPjx2lHO72ndtiTBRs4NySJuaXsLhYLu9orEce9oJoGqBAH9pr7HKu2/mk9rZzAeZBarlLqhCg7kbkzxJnNnqIw/HT7Dv9Ve2BitleKD3DnhAooPjv4l5zfvPkSfhHe8LOt8L3SxRlEIOwf74xzf/q2czqUmLhJCZNT1ijYwMUJMmq4Ul/fv5/LDrO4UQaKxkvwztLc3iuRGfcmOSn19KgvxMMFA8oZBpC3dZM8Myt+HkMyfcri3V9x6w07kxu9FUfHtdhUalUpuKh/dAnm9AFEKTSl4BcAp+DGTWnp4tatc9cBa8sD4xlOlyj5uI+eMvsdXS/zvBLjV7dhhdN1N1C8=
               template:
                 metadata:
                   name: litellm-valkey-auth
