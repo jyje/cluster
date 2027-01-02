@@ -33,6 +33,38 @@ kubectl -n observability get secret grafana-admin-creds -o jsonpath='{.data.admi
 
 Do not turn off the login form or basic authentication without giving the operator another credential first.
 
+### Change the local admin password
+
+Grafana keeps its own copy of the password in its database. Changing the Secret alone does not change the account, so both steps below are needed. Do not change the password in the Grafana UI, because the operator would then sign in with the old one.
+
+1. Seal the new password for the Secret `grafana-admin-creds` in the namespace `observability`. Use a password that no other service uses.
+
+   ```bash
+   kubeseal --raw --namespace observability --name grafana-admin-creds --from-file=/dev/stdin
+   ```
+
+   Type the password, then press Ctrl+D twice without pressing Enter, so that no line break becomes part of it. Put the output in `admin-password` of the SealedSecret in `lgtm-grafana.yaml`, merge, and sync `apps` first and then `grafana`.
+
+2. Check that the SealedSecret is synced, then copy the value from the Secret into the account. The password goes through stdin and is not printed.
+
+   ```bash
+   kubectl -n observability get sealedsecret grafana-admin-creds
+   ```
+
+   ```bash
+   kubectl -n observability get secret grafana-admin-creds -o jsonpath='{.data.admin-password}' | base64 -d | kubectl -n observability exec -i deploy/grafana -c grafana -- grafana cli --homepath /usr/share/grafana --config /etc/grafana/grafana.ini admin reset-admin-password --password-from-stdin
+   ```
+
+   Keep `--config`. It points the command at the PostgreSQL database that the server uses.
+
+3. Sign in as `admin` with the new password, check that the old one is refused, and check that the `Grafana` resource is still `success`.
+
+Between steps 1 and 2 the operator cannot sign in, so dashboard changes wait. Dashboards that already exist and sign-in through authentik keep working. Run step 2 right after the sync.
+
+To go back, revert the commit, sync, and run step 2 again.
+
+This is a command and not a manifest because the password hash lives in the Grafana database, which GitOps does not manage.
+
 ## Rotating the client secret
 
 Seal the same new value into both `authentik-grafana-oidc` and `grafana-oidc`, and replace both in one change.
