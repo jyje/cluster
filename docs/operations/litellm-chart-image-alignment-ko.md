@@ -78,7 +78,7 @@ Application은 자체 마스터 키 Secret을 제공합니다), 메트릭 Servic
 2. `/health/readiness`와 `/health/liveliness`가 200.
 3. `/v1/models`가 `model_list`의 모든 `model_name`을 나열.
 4. `/model/info`가 `max_input_tokens`를 정의한 항목에서 값을 보여 줌.
-5. 공급자 경로마다 채팅 완료 한 건: NVIDIA NIM, Upstage, 이미지와 임베딩 모델.
+5. 공급자 경로마다 채팅 완료 한 건: NVIDIA NIM 채팅과 임베딩 모델, ChatGPT 구독 모델.
 6. UI 로그인이 되고 가상 키 페이지가 열림. 테스트 키를 만들고 삭제.
 7. 완료 요청 뒤 spend 로그에 행이 생김.
 8. Hermes Agent가 여전히 프록시에 접속됨.

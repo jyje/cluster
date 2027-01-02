@@ -57,14 +57,6 @@ spec:
         proxy_config:
           model_list:
             # Text Models
-            # Disabled: the Upstage account is suspended for insufficient credit
-            # (403 on every request). Re-enable after the billing is restored.
-            # -
-            #   model_name: "upstage/solar-open2"
-            #   litellm_params:
-            #     model: "openai/solar-open2"
-            #     api_base: "https://api.upstage.ai/v1"
-            #     api_key: "os.environ/UPSTAGE_API_KEY"
             -
               model_name: "nvidia/nemotron-3.5-lightning-30b-a3b"
               litellm_params:
@@ -107,34 +99,11 @@ spec:
                 max_input_tokens: 1000000
                 supports_vision: true
 
-            # Agentic harnesses only. Never send confidential or personal data.
-            -
-              model_name: "openrouter/thinkingmachines/inkling-2-small:free"
-              litellm_params:
-                model: "openrouter/thinkingmachines/inkling-2-small:free"
-                api_key: "os.environ/OPENROUTER_API_KEY"
-              model_info:
-                team_id: inkling-agent-harness
-
-            # GitHub Copilot Models (June)
-            # Auth is FILE-based: LiteLLM's github_copilot provider reads the
-            # long-lived GitHub token from $GITHUB_COPILOT_TOKEN_DIR/access-token
-            # (mounted via subPath from the `github.token` key of litellm-creds),
-            # then exchanges it for short-lived Copilot tokens. The api_key
-            # litellm_param is ignored by this provider, so it is omitted.
-            # Exposed WITHOUT a vendor prefix so downstream clients (hermes-june,
-            # provider=litellm) don't misroute it as a built-in copilot provider.
-            -
-              model_name: "copilot-gpt-4o"
-              litellm_params:
-                model: "github_copilot/gpt-4o"
-
             # ChatGPT subscription models (Codex)
             # These use the owner's ChatGPT plan, not an OpenAI API key. The
-            # `chatgpt/` prefix keeps them apart from `nvidia/*` (NIM) and
-            # `copilot-*`. LiteLLM reads the login from
-            # $CHATGPT_TOKEN_DIR/auth.json, so there is no api_key here. See
-            # docs/operations/litellm-chatgpt-subscription.md.
+            # `chatgpt/` prefix keeps them apart from `nvidia/*` (NIM). LiteLLM
+            # reads the login from $CHATGPT_TOKEN_DIR/auth.json, so there is no
+            # api_key here. See docs/operations/litellm-chatgpt-subscription.md.
             # - mode: responses is required. The backend only speaks the
             #   Responses API, and LiteLLM bridges /chat/completions to it.
             # - additional_drop_params: these are reasoning models, and LiteLLM
@@ -202,8 +171,6 @@ spec:
           litellm_settings:
             telemetry: false
             turn_off_message_logging: true
-            callbacks:
-              - inkling_attribution.hook
           general_settings:
             # No UI sign-in with the master key. Administration goes through the API.
             disable_env_credential_login: true
@@ -248,21 +215,6 @@ spec:
               secretKeyRef:
                 name: litellm-creds
                 key: nim.api.key
-          - name: OPENAI_API_KEY
-            valueFrom:
-              secretKeyRef:
-                name: litellm-creds
-                key: openai.api.key
-          - name: UPSTAGE_API_KEY
-            valueFrom:
-              secretKeyRef:
-                name: litellm-creds
-                key: upstage.api.key
-          - name: OPENROUTER_API_KEY
-            valueFrom:
-              secretKeyRef:
-                name: litellm-creds
-                key: openrouter.api.key
           # No browser pages: the admin UI and the API docs are off (NO_DOCS also
           # turns off Swagger).
           - name: DISABLE_ADMIN_UI
@@ -275,10 +227,6 @@ spec:
             value: "True"
           - name: TELEMETRY
             value: "False"
-          # Directory where the github_copilot provider reads `access-token`
-          # and writes its short-lived `api-key.json` cache (must be writable).
-          - name: GITHUB_COPILOT_TOKEN_DIR
-            value: /copilot-auth
           # Directory where the chatgpt provider reads and refreshes `auth.json`.
           - name: CHATGPT_TOKEN_DIR
             value: /chatgpt-auth
@@ -297,39 +245,13 @@ spec:
                 name: litellm-valkey-auth
                 key: auth
 
-        # GitHub Copilot (June) token: the long-lived token from litellm-creds
-        # (`github.token`) is mounted directly as the read-only `access-token`
-        # file via subPath, while the rest of the token dir stays a writable
-        # emptyDir so the github_copilot provider can cache the short-lived
-        # `api-key.json` it exchanges. No init container needed.
         volumes:
-          - name: inkling-attribution
-            configMap:
-              name: litellm-inkling-attribution-v1
-          - name: copilot-auth
-            emptyDir: {}
-          - name: copilot-token
-            secret:
-              secretName: litellm-creds
-              items:
-                - key: github.token
-                  path: access-token
           # Shared by all replicas: refresh tokens work only once, so separate
           # copies of auth.json would break each other at the first refresh.
           - name: chatgpt-auth
             persistentVolumeClaim:
               claimName: litellm-chatgpt-auth
         volumeMounts:
-          - name: inkling-attribution
-            mountPath: /etc/litellm/inkling_attribution.py
-            subPath: inkling_attribution.py
-            readOnly: true
-          - name: copilot-auth
-            mountPath: /copilot-auth
-          - name: copilot-token
-            mountPath: /copilot-auth/access-token
-            subPath: access-token
-            readOnly: true
           - name: chatgpt-auth
             mountPath: /chatgpt-auth
 
@@ -382,45 +304,6 @@ spec:
               resources:
                 requests:
                   storage: 10Mi
-          # Bump the ConfigMap name and volume reference together when changing the hook.
-          - apiVersion: v1
-            kind: ConfigMap
-            metadata:
-              name: litellm-inkling-attribution-v1
-            data:
-              inkling_attribution.py: |
-                from fastapi import HTTPException
-                from litellm.integrations.custom_logger import CustomLogger
-
-                MODEL = "openrouter/thinkingmachines/inkling-2-small:free"
-                TEAM = "inkling-agent-harness"
-
-                class InklingAttribution(CustomLogger):
-                    async def async_pre_call_hook(self, user_api_key_dict, cache, data, call_type):
-                        if data.get("model") != MODEL:
-                            return data
-                        if user_api_key_dict.team_id != TEAM:
-                            raise HTTPException(403, "This model requires an agent-harness team key.")
-
-                        request = data.get("proxy_server_request") or {}
-                        headers = {k.lower(): v for k, v in (request.get("headers") or {}).items()}
-                        title = headers.get("x-openrouter-title") or headers.get("x-title")
-                        referer = headers.get("http-referer")
-                        user_agent = headers.get("user-agent", "")
-                        if referer == "https://hermes-agent.nousresearch.com" and title == "Hermes Agent":
-                            selected = {"HTTP-Referer": referer, "X-Title": title}
-                            if headers.get("x-openrouter-categories") == "productivity,cli-agent":
-                                selected["X-OpenRouter-Categories"] = headers["x-openrouter-categories"]
-                        elif user_agent.startswith("claude-cli/") and headers.get("x-app") == "cli":
-                            selected = {"User-Agent": user_agent, "X-App": headers["x-app"]}
-                        else:
-                            raise HTTPException(403, "Supported agent attribution is required.")
-
-                        data.pop("headers", None)
-                        data["extra_headers"] = selected
-                        return data
-
-                hook = InklingAttribution()
           # SealedSecret for Litellm
           - apiVersion: bitnami.com/v1alpha1
             kind: SealedSecret
@@ -428,16 +311,12 @@ spec:
               name: litellm-creds
             spec:
               encryptedData:
-                openrouter.api.key: AgCjz/x006WgQ4093QzscVshQzfYO8HkOt8Jwnr9HclGpyroFpPNgmlJ2JSzbmrI7Ig4ohdTKRlflf0vAfOpiSo+bvNH88xgqD0XNDPcnyA3DyQiol3exfJkw3sNnndVUEqLvX9LyAt5HSpCUnrh9bWpLt4NyoxD/AsnEsRo0XHe2VT7r7syIaagYgoivxJuLNBV+E93o6oDm4mt3kcrlThI2EtWZ/hrn8N1V2IMw8nA3TZf84C4eCZ4KB+vCgjxkTGuABw32HLpDgDttanw2+wUxPfmNHs7qlp2tdvFOkLOzAdhyC52Aq/6koBnvEOjLzKYRFw07ZKkyXonfxWScOjb46SIqLANe3GgoKqjAnXS5VuGhR6nvGndIFbtR3M1+QXqBi7N03zcWUeszKcTZo58TaNxbiaZb94rCigEBbh0EXHYTOs0Gr8gzsOL18ULQy1USacmXi6XzSgOefG0w/GE77x6gZfxcGDX4q2nkbA1GZCmspSFszO+N91+ryvsBgO+HVZCOEN7zNk7j5UfEIEWZIx5QxIgVZE9fmWhXRt2vD/Ik7n8dR5VdxnNjK4uTBe5X6sguTPi+N5DbykGleP5pQH7oFhdZoUpIwUd22xJrhPM3U3jvsfRXjyzST6fjg1BDPYyxRGEWYYvYqWNgBZ5oYmGro5VR3LsJI6LemQnj8HGBXxoM7ihGlohadlGE7B2J17swYEJOIbue4JZRgZ30Z8q8WW8eeltN9GEXfMt2fFt+5MWXdU5eK5CRf1LBbLF0EaEs30Wl4BUUqidj1XdJCpRuAuW5DYl
-                github.token: AgDmM+6Nr087SEGq+uG7A6atZqCUOF/g2105GHlLWnDHJC33GSQvO5/MwcRch0caO9Qaq9Zhg+96j7+htfLzS9upiQC3k/rc7ZmCqvrYRTPi1vIF6vzXHdcmvYyMws+fQKm4fiexld0UhzSbuRpsRxvhe31wW/YLEHou8ySzRYCewYmnBTt15o60/IytQ4K232BJYC1KhUmC666Ejuw4cebw/ZAfD9RptrKwn0NpNci4h2lKvvlao1CCkFGp+pV/Hez8TCMup/jJgTMrRptReB+qrvt/P813HbEQFKnkq4xAKBFAQc62Y6qVZlzyrERkHkbzMY8to0+J8/1YumSbP0evnggAA5+7Nc8fxZJFnNgsn6ESuLbcP8/9wQtdkOYO7uPtkpq49iefAJDKhMUdGYAUKjBsNGq2NAdDeplBrvvromC7Ra7ak/ysCOy+MJ1HZwreMgYbn48BSdqh/TBRg+N12GlEddgIsR4OmehfFzAEm96W5goxx6h1+aY5ReqlG6WX231HADJIvnIqwiTRE25fkxawxcUdMZMHhz48vb9M29evFztvUF2ahS4k64SPSRWxcZ8ji1ZvdMomB++FmKTyu3JIQDmEIl3E4A42VOCiXkqoFeAI2I86bCYMmJJ2T8K8xfew5xVULMzHjD5L3VszMLnnNYk8U+DimQu7o5a8/2QAGpBj4PFCmmlToAf4Pub33pa/udKkEvUBaCZZs3UkqkI9jWxAi+n6FSUc4VNsOz7VpsY0YbgA6SOHlE8zTGt9Ysc/6fJK98q5JORWB6i3AY3N8AGm66Xb147+RNLy41P0xxzztH3/grKYXas=
                 litellm.masterkey: AgDQcycXPAY8D0lacM7QVuyE9G1dX/q19bz3pcaKNYjd29TcDDryfwkpYZCkFb1lpzC2zSrslJ8oNK87YA0YKObyNIvFzDEbKdVvPxcq9a1Yq/M2xuPVOsOqGUbbGdUbA9LaFbFv0oiwsf2Qd47X6SLiVengZB6qGCEBtKBkkue0V4cEQvne7m7JGlIag46TsXKs1ts8IAYSpnAvUiYEIUw/RB7vnJEOiIXEmFzPBZvnGpsK97tg97yMdjiZwS7heb50rnXgTxpNwI3unlrvx7ZzCyKRStARE8K1179cZe6Ryrs5vBHqjbwtJ3itj647i5J8g5tOrN6VWSCw/fRf117TapdrdqFvTTGoggp/ypaRHV2G5uUdZM+4WyTWxHp9okeAgTDbb4NA2XvZ9F0u87BpHqeKf4DxH/BYYI5rZh2DY44C7UUeQt5x/zxCjmiMmgYyYlY78mjuZhTOYDCqKcgqJonIHPEo+0mC4uArb5+KpZ7Vv5hmr3Ggou+jr2stwfUSmVCw9R1J8wb+oQ7otnXyzV5Jq/hp08GgLO6HMHavfcolAxgo/o4Dgl77KDgz/xRWZrVf7cD47hWcOnHJa66bTh9FMTQeGq2zoQyRDCmQeaWc8k9qsOIZwU5N8DlQ5r+vYrhTqau/NU5DZdik0k6wzLpDouA2ArkNaPP20ngZECQrk2pxVD8GieHWHXRxHtyJKx/104QB7RKynILFrZD9oN66sInecqYIuZQF6JyMSzxr2Si53pDCtzBmc5pQmnDrmNI=
                 litellm.ui-password: AgCsTs9jLJeVCD8HkeXxGCnwnvd1S/mvOF3rSSeEO0I4FVFf1Ger1KcafKMtdQ+WtjQgaOAyZ6MhGvDyuaQpcvulw/4hBi+yiA6tRL0FOaYKze+fukauPyLE2tplkHAj4+tVuyN/Bp3+I41atNO4PKzRi4sSAyIc/ZSLPuaEJTFSyXAXMWbDQkU45UKvuqNpEKYgLzyKfoYHuC85y3At4ln4lmKdRnoHb72xpirLZXAcToyDv8ABc4ulXnOhNH03/x+o9GJ578Egciicw06WvklqYU06rn3jzekiMLXM8XLhcJQolVS0Zycr5oq6fvwjvRpq8syLyBcLtcm8fMBZEajvQ9G899ZmxgbOeNaGpy8gnfiR9ZS8YT60L2/NtjExOoDCiuGZAADsR8MOkIMlLb1pho+kavy4FMVCKXSALp8slDZkd4vEyk3LAYJZXR5ti+hlhICQd5OA5Vv3sNBDNwMnU8WvbgRCYHXYj4aQxfIifF1bvG3aqx32Yl4l2+Ek9SiQCWEEYS46LvmRmIm4Jazm/Mj5WU9uhSw/yNfinUFRSkmFrvasqqewiiFziMTd09vXihuH6Spiu28ouakdZ2Gdw8HwBbsD4nLJeTdkibSwHxMDBt16XwR5LKiBlwtzmCCLR/MaXV6ampD0vpyDElx9qPEjiFvqGQPKnE22KwSRyKA0ADojhozssvazi3EBg0HjjR95RvWY1qR6o354/8aN0SFTda/OrT3hZ/x8xWOPqkDMZp7riGRlP+VwCvVPmYE=
                 litellm.ui-username: AgCHfOyf2Ylsa6DVgodjWRspLHvjDxmM/QPp8zdbA+252Qmg5JyZmQDdXtizs7SNyI7P1oBizK7UVIWjYK81QNSUCIsE5Ws48QBHZWCbUmf5oseukEMz1IPaltq0RXVCxF2+2YQ+bJp9aBaHlgMrI29d7yfPkSyzj4WqvUOiAwemcECn+tDXNI3quCNQ5/Cf2qtH2rYgOfyKvZJ3x2LdNzAI0DwUPiFPWW1pXPFTRhXtoLFFngftJq4W9Kdufwcy9jW3P490zuuDtlTc88psVO/m+GIRCyD4orig1IT/4kRoc7cAjcWDxuXJb6naxTqjGzNT4mkcr/3go/5terzj3Ho/7I5j5SYEDRkTQEQKMjNyZAuNQgkAvpJwfwyk9ftVdM1i62K0KfCFM8RgmzRcBPeKQzX9Ll+yRASxe7v1EcnpusGdOoabJYSdQBBGkYGTZpL06dZ0EGr7cQwppM1aHyfURjBRxO0rwzDUX6j2W73VLAqJpIMwXew7EjG3E9+YYR/WUit/HEk84g4iEGiITrXWGK5Wl6NskF0BJbI4FIpSbZG5bWvc1fEYRuJJEScqpAiZnEWxNvGJ4swYWM2esBWJAUxxw4pJxXrepbTvHAGEmEOuuGP2jVd311wV0K+x12bCzdaYnpIcrObro+aUrjpTYe2HmE5h2jHMwv1CGRwddhVeP8bAUqGdiHOe/4V2eOM8+5H0Vw==
                 nim.api.key: AgCayEpqOpkfnbQj+/swxocrlpmXtDrCf+BWWJey9UaomwsmUJJZxID91btoR7YFuQyPTC4Q212osNJ2SydRD2lfgb94xJG3qcmJs8/13nfUkQ7uU7iw5ITDNyOOufZXDUAfqx2JBwfHnGM/mvIvrnQDwz8WeVEAQqvBxHZtPDVrTBDu3Keha2f8RDzbFI0njT9l0VQVSmMRRd/Ue1mxn0BxuERaVG0OHntkFRm/VTD0VUZuAU6FNeMT7qSZj2p3tHX+b4A5znVLGOdRS3XTLX1onKm/spDH3QkmHcnk4v6h6OVZ2epBs6O5W1ECaK0HLah3GVPE4oBcVuGWv/pNIo53SYbuHEjQqQKNXj3greC0XZu24CPU1NXFKVglFVdExRkJT2PBYBFt1s9OEKp8/vobmZl9gf/8GFxXLElVqnZ48qxPAW/TxGU/VJwcf6as6yClgHoFWXJM1Sz4rRzDCaGApLk2pDgwM4Mc+LsK7r/FuAkD+HNy8y12BkbjZDKyVX7Q9e44Yl4waysDDVXj5swYScOu+B0OZVdCL8b04fIAhN1cK2eIiVBsVB+xmekjU6RKRgEphchXPkotplAaZtiIsOj7dDEQYZD60mi8ITTi0Dig/vN2erRRpalki6k6GlMaG1esl44qxyGJ7ZTAV8dtm3GvrB+QKbtTq1kd8Fw1F08i7F2R2sqviHPeLss0FbwK/EgVSGLqoWOKwmaDBRuWFYZdWRlnRHHmcYliRjFxWA5BmOOiRlDCls4uIXgPV5SLG03SFlifGM15TAP09EWtH95taDd1
-                openai.api.key: AgAdCLO9qjRK31Y0Vklqi6hM7FrQw7g+Yyo9nPD9muzoQWkwFfPuGHlk76a5pKdsqT9vj33/YL888GIslmZHNdBNpoYwkpQAmk2DGlzwzNSQEFpNIoHFgeg4Ij7S2pzaQwyMJcuAcnJknyNuBEFPfmyQNUOyJsw/zRQTD4FbswAxjT8b6QtMe4/9bhgW9hg0oR3aUz5csq5GT5pypkSKUhB5pQewrFedFS7/cCGubSz5MZpbi0m3R5xhkX1fbFqlq61lYbXmyDMwJp3F178FVr4drB5D9wRNkPsx4+9AjJ71wi8+4zUuRdRZ90gUYUKKuxarz7MEnJssf3w9i04ZmdrDFq1EQXxCJvbTdBkCgJ5xjM2yv/nIija5xvtPGBpSLfB3xrhU8S67mxIBQz8Fl8x9ds0gy5gAzO/WovMY5TfGCrFlSzxMtzCyrSIEE9evGgcqFu9NG+M2OlrdmSOEXd2Y7qr/Bsg5y7l/Au3HBeZZYj1X0FgqIbM36ilyTPX2nFy4SHCh+CYILRY/XIWdr9IUHzG96K4gKD0sxQrqVV0qqbHLeG/bf/8tGyCxrw8hi0zcCXY0XlUn/MqKtvakufLq4wiP1Bs3pBlSsNXVfYQ8hJS6WYdgmJs4oQ764WD/zvAdsir8RjRUhvF6IkVcmA+3Pos6SCJ8wU7KUCzQ0LU5EFTzZuCnTXCdBcCj01a6LyXk6M/8YRj8ZBDVgPUSIAgr58/8hU90WqKy36pipT521bhmdmNxXF2/JrAYDejvqWnmJGUvWI9MpLph4aV74BWtoDQnsRqCkw7CXVbKAosg1zWCGQPYlz0hewPp0CDxYzJHh/RI1il8tpGCuu6sJfMpj+vW232eVaCb17dSsBGDONB2sHDQG+Eo+ZWaOIF3lvLbLK4GZgd2F5e1Ixj9S5zXl6xvFw==
                 password: AgCTCPgPrr4/jZvVWW1n1vviI/WVtHFxwiyHZka/iVoTFfT946kMT7h1mNWnbW4IkMZC562x2Ebv4L6fCW47Oay0Txjsox5ltJofGJnT2G/x+GAZtSPJPdxam3bPpjDLTXtRT35LWW1bExlLIKqy2Wp20PW1H0CPwbhHehBueYF3BU9TebsKziyLTxKI+Mb/HO2wm1DCLg+sEHthgeLU5/MAZ/chCvhLuJhry93nO4W3u1McJ/YMCZNN6jjRLPd7Nrkp47ThgObKQHlyUtEMg/oasOrC1Q8vjS7TNL+0gvbsWlu+F0vN9ZojvTvdA0QRZlBbSw+DxsrWU5v4AmAbKScO/1Po5Up3FOibW0d6FtzgwcUMn9vQzcLwyerAkiorQSZXda1VLCIdLg2YmZeIGS4lYuVcvMyt6n0ho33V0KfLQzJ0lAAVYAj1htGE2eTcr/YknNEQg2Lyl+Jdw1GdlA7Ujpdxf/iiiRW0DNoBi4Peak639f6AJq4e2aIz5qz2R0JzUAiru6bGqO+dJCKOud3b7PKUWaaerD9SM+klkOazsltrncsyh/KrEgkJE+GBrIOeWFftJ3w6UETG9Gqop5ubQKEAV/zvF+9qJWo20vyIXTQWYkT8Su7we6NBRmGzEj6ii2/dnWur+LyGPds9F7K3ABMsTjoJVSVb+IziGIa/w8q9m7lQrEijK6kKuWaRP4kX2QLZ64KDcgbCCyLjnzMoISv8L66gz7bOy8xSu69jpqESLraiVWwftzsQe3+MdB4=
                 postgres-password: AgBEYOemsFsQWgfdzFjQROQUfbiIltqXbPKurw8kYxYFUJFEOuUpQkmCeYv1EvR2NLEfl3kAhiaHCtmr/eKU2wgsbD3EOz84J/Eoi3F62iVGvaaXYWdEFlqGDPQ4Nd/uk8QjLvVGUkpWIAUiKUQIMaqQOwV26ZYOEL84tCJCc5JX9Dx4yMnjVcUzG6rOfmp+P0FDuemG996qpBttY4DQy6ss3287+huF5Dt//R9ELnCat/Za1FfImKGP1M13IlnakBuIOAsoHrcUcnYl5+fVruatYQTN4zCbJmYfNa2ngEeB/G118Fzg10bJOX43xghmHj9Ed2YYYPadCycPpjPlmUwSy81pXuAITDMyspWS80vEN+odSxrXP9uLyfAHdOhCePBlP2xOy5Qz8/tLM6ft7iYtGa8DxO/q6y2LUatTuVrWmczLlMFd2ljW5I7wR6koaz41DenoTh+BNIQTnersIIIK77WsR3uggc0uAU1V0UN2m4caQLGFoE8rB2pUfFrIKn6SSdYYQd+aN67RDObJE3SpBI160OSQiOol43lx7vpLpm5hsyrPwgrBM1AT10HCQX4pUzo7Dof+fXeDKUyzO6gdYfOxTawtqnNmO4uQtshOiFvRkDf00lJrY/QOdSVB9u+Qcu4tZBJVzph2icJJdnOh8/wK1sv6dNT6pK7eK6iiVZ+D7fsVY/qLq+7JRXs+RFqWoYda90mJ0QT+0APSFkvbQ7dfg9fbmSlMclIvwLxI8JzuSV1PDR+qo0gcl6PCoy8=
-                upstage.api.key: AgAhVQih/IM80JDjT7dHf/i5/ldvul4wpLQLE2VOyHSzMT9YUexeijCH4S13wMkf08gQoCNUKmcOtUtaO7X0GPVrqe0oDfKGxU+Jw/XUKz3jw6pphiUiwVntzp+qWU0OkvfohGkYgEL+iFfzHCi+Ip7aJ7rwV8I1oTCaz7wDTxHt9S9cE/ml045vZxb2IiDFYCeuwPQHMuvz15iXxhlGg9Xm8EwlryB5t6HqowFwjQkohrjOuQJVGFRdDA1mQjsTlkw8WCdEFozACQeLHsVPzlWhLAy3RX9YecvFRMIzlOGat2VPYVc92y/2n4GtiqFeiKZv8q6slkkh4ZqbK558pbnD/IHe1o53IWV2gmfYzr3WrnTtaHWNAjka9sThZWFlwNphW0LxImG5rA9TonSoNBRbbJEQfV1u0vGE61yY8mqop0JAC6Wyb1ctGCemHAESxqiCDdShVFCwhxQKoRKeMTbwTrPpig+nzVX2d0bhF6cgfWIXxLZQ7409bt5ybPBnGSOiizwKgzX5Z0vyGJaJ8fq3HFKWmijB8+jru1bnsTEqQJZV24VNFuYRh48vW9lySs7oyzn9kAJiMyZELrWupINpLJIu4XlBoZ9+WzzGsh5EFn5MzdYKICYbbd5FfEBKrLzBg6BeqFAxr3eC7mLOGgUaur9ZYDREVUqF290FyOHNM+6Fxtjw10eu7OnP7i0Nzi7CYnb+Budh6TsYBPkhnFCuSOpOCUv0QVhVfPbzyJxLTw==
                 username: AgDSX4v1ZNdRg8X7AivEG/WEhcYTeTbpAGpSTzqHI1k6JZowskpvvleB341OszfK1NDfZg76CUdcNHqoh1q1AqKCaa0pVIEqiKvUSUl71ODrXr68+NfVVcd5j1NZGOSkZfqBWzlLmDmec4JiG9UB6bWZUnM7eYsPf3M77vbI4A8a+AW9wuxe1XjjvUfBySutannHbeMt2O5PQlEXI7q1rPneadn1snszGNADTQVHmxU9LKCQBjYp0ahrzht1axN/T++4Vn1mxQbfmcvLdTsS9qIuGS6lgxcJi14P8Ipxb9TvlpL6LCSAFdisNcs0Na9nvIS2X76MqS9kFuzCfzERap68vIzGpMuGKfxUSG/kGYxOjOhSWhn0NNDmAgA/BwKBu4yOJ8yiwEuJ8XzUutJTL8j4zAh87YkrSLO4VLmHON/iNkC3j9wsP8uF1QxWt+scEUSjyIG95Du5gCpdXZFCQyuS8eSLe7ozQqy8+0NZuHAQT6g+FQiAp+VWeEbfxgGQ0WeY/Yp1VQ3obT6YC8RM5dCE85vvbPKXQoAGm14cMUEDCRGJTtLUuWYnLxEbnhkAEyfoLw+xKr0Gj+uzMTrX56tjhefHulClIJXVEtmuK8cBKv2G3pzgH5eiRS6Wv0Nrm4aX7vzYtTWASzCWT9BZWs5HcAWsDp1l1OxWDvLt2fbjJIlM3csuKKE/N9tLe/vrek+tuzJ9mKrt
               template:
                 metadata:

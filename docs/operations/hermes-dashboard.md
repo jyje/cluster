@@ -28,7 +28,7 @@ not change. The rest of this page still applies to the sign-in and the
 
 Henry's persisted `config.yaml` is not overwritten. The `reconcile-config`
 init container writes the keys the Application owns into it on every start:
-`providers.litellm-inkling`, `webapp`, and `dashboard.trusted_proxies`.
+`database.journal_mode`, `webapp`, and `dashboard.trusted_proxies`.
 
 ### Connect Hermes Mobile
 

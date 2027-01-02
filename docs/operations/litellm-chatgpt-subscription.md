@@ -10,7 +10,6 @@ LiteLLM serves the models of the owner's ChatGPT plan through its built-in `chat
 | --- | --- | --- |
 | `chatgpt/gpt-*` | `chatgpt` | ChatGPT plan |
 | `nvidia/*` | `nvidia_nim` | NVIDIA NIM key |
-| `copilot-*` | `github_copilot` | GitHub Copilot plan |
 
 Clients must send the full name with the prefix. A bare name such as `gpt-6.2-sol` is rejected and never falls back to another provider. In a reply, the `model` field can show the name without the prefix.
 
