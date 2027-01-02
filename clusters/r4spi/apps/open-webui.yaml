@@ -20,7 +20,9 @@ spec:
         enableOpenaiApi: true
         ollamaUrls:
           - http://ollama:11434
-        replicaCount: 2
+        # Paused. To resume, set this back to 2 and enable the ingress below.
+        # The database, vector store and files stay in place.
+        replicaCount: 0
         affinity:
           podAntiAffinity:
             preferredDuringSchedulingIgnoredDuringExecution:
@@ -36,7 +38,7 @@ spec:
           limits:
             memory: 1536Mi
         ingress:
-          enabled: true
+          enabled: false
           class: higress
           annotations:
             cert-manager.io/cluster-issuer: higress-letsencrypt-prod
