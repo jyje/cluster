@@ -33,6 +33,38 @@ kubectl -n observability get secret grafana-admin-creds -o jsonpath='{.data.admi
 
 operator에 다른 자격 증명을 먼저 주지 않은 채 로그인 폼이나 basic 인증을 끄지 마세요.
 
+### 로컬 admin 비밀번호 바꾸기
+
+Grafana는 비밀번호를 자기 데이터베이스에 따로 보관합니다. Secret만 바꿔서는 계정이 바뀌지 않으므로 아래 두 단계가 모두 필요합니다. Grafana 화면에서는 바꾸지 마세요. operator가 예전 값으로 로그인하게 됩니다.
+
+1. `observability` 네임스페이스의 Secret `grafana-admin-creds`용으로 새 비밀번호를 봉인합니다. 다른 서비스에서 쓰지 않는 비밀번호여야 합니다.
+
+   ```bash
+   kubeseal --raw --namespace observability --name grafana-admin-creds --from-file=/dev/stdin
+   ```
+
+   비밀번호를 입력한 뒤 Enter를 누르지 말고 Ctrl+D를 두 번 누릅니다. 그래야 줄바꿈이 비밀번호에 들어가지 않습니다. 출력값을 `lgtm-grafana.yaml`에 있는 SealedSecret의 `admin-password`에 넣고 병합한 다음, `apps`를 먼저 동기화하고 `grafana`를 동기화합니다.
+
+2. SealedSecret이 동기화됐는지 확인하고, Secret의 값을 계정에 적용합니다. 비밀번호는 stdin으로 전달되고 화면에 나오지 않습니다.
+
+   ```bash
+   kubectl -n observability get sealedsecret grafana-admin-creds
+   ```
+
+   ```bash
+   kubectl -n observability get secret grafana-admin-creds -o jsonpath='{.data.admin-password}' | base64 -d | kubectl -n observability exec -i deploy/grafana -c grafana -- grafana cli --homepath /usr/share/grafana --config /etc/grafana/grafana.ini admin reset-admin-password --password-from-stdin
+   ```
+
+   `--config`를 빼지 마세요. 서버가 쓰는 PostgreSQL 데이터베이스를 가리키게 하는 옵션입니다.
+
+3. 새 비밀번호로 `admin`에 로그인되는지, 예전 비밀번호가 거부되는지, `Grafana` 리소스가 계속 `success`인지 확인합니다.
+
+1단계와 2단계 사이에는 operator가 로그인하지 못해 대시보드 변경이 미뤄집니다. 이미 있는 대시보드와 authentik 로그인은 계속 동작합니다. 동기화가 끝나면 바로 2단계를 실행하세요.
+
+되돌리려면 커밋을 되돌리고 동기화한 뒤 2단계를 다시 실행합니다.
+
+비밀번호 해시는 GitOps가 관리하지 않는 Grafana 데이터베이스에 있어서, 매니페스트가 아니라 명령으로 적용합니다.
+
 ## 클라이언트 시크릿 교체
 
 같은 새 값을 `authentik-grafana-oidc`와 `grafana-oidc` 양쪽에 봉인하고, 한 번의 변경으로 둘 다 바꿉니다.

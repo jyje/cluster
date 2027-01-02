@@ -64,6 +64,39 @@ admin interface.
   [introduction.md](../introduction.md#secrets)) and replace
   `authentik-owner` in `authentik.yaml`.
 
+## The local admin account
+
+`akadmin` is the fallback account for when Google sign-in does not work. Its
+password is in the Secret `authentik-bootstrap-creds`. authentik reads that
+Secret only when it creates the account on a fresh install, so changing the
+Secret does not change an existing account.
+
+To change the password:
+
+1. Seal the new password for the Secret `authentik-bootstrap-creds` in the
+   namespace `authentik`. Use a password that no other service uses.
+
+   ```bash
+   kubeseal --raw --namespace authentik --name authentik-bootstrap-creds --from-file=/dev/stdin
+   ```
+
+   Type the password, then press Ctrl+D twice without pressing Enter. Put the
+   output in `password` of the SealedSecret in `authentik.yaml`, merge, and sync
+   `apps` first and then `authentik`.
+2. Set the same password on the live account. The command asks for it twice and
+   does not show it.
+
+   ```bash
+   kubectl -n authentik exec -it deploy/authentik-worker -- ak changepassword akadmin
+   ```
+
+3. Sign in as `akadmin` in a private window and check that the admin interface
+   opens. Keep the owner's session open until this works.
+
+This is a command and not a manifest because the password hash lives in the
+authentik database. The bootstrap blueprint creates the account once and never
+updates it.
+
 ## Rule for every new application
 
 Binding an application to a group is how access is decided. An application with

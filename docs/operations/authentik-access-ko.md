@@ -29,6 +29,29 @@
 - 다른 사람은 블루프린트가 승격하지 않습니다. 관리자 화면(디렉터리, 사용자, 해당 사용자, 그룹)에서 추가하거나, 의도해서 봉인된 블루프린트에 넣으세요.
 - 소유자 이메일을 바꾸려면 블루프린트를 다시 봉인([introduction.md](../introduction.md#secrets))해서 `authentik.yaml`의 `authentik-owner`를 교체하세요.
 
+## 로컬 관리자 계정
+
+`akadmin`은 Google 로그인이 안 될 때 쓰는 예비 계정입니다. 비밀번호는 Secret `authentik-bootstrap-creds`에 있습니다. authentik은 새로 설치하면서 계정을 만들 때만 이 Secret을 읽으므로, Secret을 바꿔도 이미 있는 계정은 바뀌지 않습니다.
+
+비밀번호를 바꾸는 방법:
+
+1. `authentik` 네임스페이스의 Secret `authentik-bootstrap-creds`용으로 새 비밀번호를 봉인합니다. 다른 서비스에서 쓰지 않는 비밀번호여야 합니다.
+
+   ```bash
+   kubeseal --raw --namespace authentik --name authentik-bootstrap-creds --from-file=/dev/stdin
+   ```
+
+   비밀번호를 입력한 뒤 Enter를 누르지 말고 Ctrl+D를 두 번 누릅니다. 출력값을 `authentik.yaml`에 있는 SealedSecret의 `password`에 넣고 병합한 다음, `apps`를 먼저 동기화하고 `authentik`을 동기화합니다.
+2. 실제 계정에도 같은 비밀번호를 설정합니다. 명령이 비밀번호를 두 번 묻고 화면에는 보여 주지 않습니다.
+
+   ```bash
+   kubectl -n authentik exec -it deploy/authentik-worker -- ak changepassword akadmin
+   ```
+
+3. 시크릿 창에서 `akadmin`으로 로그인해 관리자 화면이 열리는지 확인합니다. 확인이 끝날 때까지 소유자 세션은 닫지 마세요.
+
+비밀번호 해시는 authentik 데이터베이스에 있어서, 매니페스트가 아니라 명령으로 적용합니다. 부트스트랩 블루프린트는 계정을 한 번 만들 뿐 갱신하지 않습니다.
+
 ## 새 애플리케이션의 규칙
 
 애플리케이션을 그룹에 바인딩하는 것이 접근을 결정합니다. 바인딩이 없는 애플리케이션은 로그인한 모든 사용자에게 열려 있습니다. 바인딩이 하나라도 있으면 맞는 사용자만 들어가고, **슈퍼유저는 자동으로 허용되지 않습니다**. authentik 정책 엔진에는 슈퍼유저 우회가 없습니다(소스에서 확인). 좁은 그룹만 바인딩한 새 애플리케이션은 소유자를 막아 버립니다. 그래서 바인딩을 추가하는 모든 애플리케이션 블루프린트는 다음을 지켜야 합니다.
