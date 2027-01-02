@@ -461,16 +461,6 @@ spec:
                   match:
                     context: GATEWAY
                     routeConfiguration:
-                      name: "higress-rds-443.litellm.app.jyje.online"
-                      vhost:
-                        name: "litellm.app.jyje.online:443"
-                  patch:
-                    operation: MERGE
-                    value: *errorPagesValue
-                - applyTo: VIRTUAL_HOST
-                  match:
-                    context: GATEWAY
-                    routeConfiguration:
                       name: "higress-rds-443.llm.app.jyje.online"
                       vhost:
                         name: "llm.app.jyje.online:443"

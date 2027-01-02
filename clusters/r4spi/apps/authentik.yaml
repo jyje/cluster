@@ -543,11 +543,10 @@ spec:
                   name: authentik-airflow-oidc
                 type: Opaque
 
-          # Sign-in for the LiteLLM admin UI. LiteLLM needs a client secret (a
-          # confidential client), so the blueprint is sealed with the secret
-          # inside it. The same secret is sealed again as litellm-oidc in the
-          # LiteLLM Application. The application is bound to AuthentikAdmin (and
-          # ClusterAdmin through the group hierarchy) only.
+          # No longer used: LiteLLM is cluster-internal and its admin UI is off
+          # (docs/operations/litellm-internal-access.md). Removing this blueprint
+          # does not delete the provider and application from authentik, so they
+          # have to be removed there as well.
           - apiVersion: bitnami.com/v1alpha1
             kind: SealedSecret
             metadata:

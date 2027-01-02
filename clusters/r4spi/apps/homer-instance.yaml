@@ -268,13 +268,6 @@ spec:
                           endpoint: "https://hermes-henry.app.jyje.online/api/health"
                           method: "GET"
                       - parameters:
-                          name: "LiteLLM"
-                          logo: "https://docs.litellm.ai/img/brand/litellm-monogram-blue.svg"
-                          subtitle: "LLM API gateway / proxy"
-                          tag: "litellm #llm #proxy #gateway #openai"
-                          url: "https://litellm.app.jyje.online"
-                          type: "Ping"
-                      - parameters:
                           name: "Mungchilog"
                           logo: "https://raw.githubusercontent.com/jyje/mungchilog/prd/apps/web/public/pwa-512.png"
                           subtitle: "Personal travel itinerary"

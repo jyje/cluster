@@ -66,7 +66,6 @@ Agent Template에는 자체 역할이 없어서 그룹 바인딩만 중요합니
 | 애플리케이션 | 관리자 역할 | 문서 |
 | --- | --- | --- |
 | Airflow | `Admin` | [airflow-ko.md](airflow-ko.md) |
-| LiteLLM | `proxy_admin` | [litellm-sso-ko.md](litellm-sso-ko.md) |
 | Grafana | 서버 관리자(`GrafanaAdmin`) | [grafana-sso-ko.md](grafana-sso-ko.md) |
 
 ## 문제 해결

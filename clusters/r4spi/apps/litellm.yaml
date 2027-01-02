@@ -39,38 +39,12 @@ spec:
           successThreshold: 1
           failureThreshold: 3
 
+        # Cluster-internal only: no Ingress, no public host. Callers use the
+        # Service name from CoreDNS, http://litellm.ollama-system.svc.cluster.local:4000.
+        # The NetworkPolicy in extraResources lists who may connect.
+        # See docs/operations/litellm-internal-access.md.
         ingress:
-          # Cluster-internal only. Callers inside the cluster use the Service.
           enabled: false
-          className: higress
-          annotations:
-            cert-manager.io/cluster-issuer: higress-letsencrypt-prod
-            nginx.ingress.kubernetes.io/ssl-redirect: "true"
-            nginx.ingress.kubernetes.io/cors-allow-origin: "https://app.jyje.online"
-            nginx.ingress.kubernetes.io/cors-allow-credentials: "true"
-            nginx.ingress.kubernetes.io/cors-allow-headers: X-Api-Key
-            nginx.ingress.kubernetes.io/cors-allow-methods: HEAD
-            nginx.ingress.kubernetes.io/enable-cors: "true"
-            # Discovered by Homer's Dashboard CR via ingressSelector
-            # (matchExpressions: app.kubernetes.io/name in [...]). litellm's
-            # chart stamps app.kubernetes.io/name=litellm, matched there.
-            item.homer.rajsingh.info/name: "LiteLLM"
-            item.homer.rajsingh.info/subtitle: "LLM API gateway / proxy"
-            # Official LiteLLM monogram from the documentation site.
-            item.homer.rajsingh.info/logo: "https://docs.litellm.ai/img/brand/litellm-monogram-blue.svg"
-            item.homer.rajsingh.info/tag: "litellm #llm #proxy #gateway #openai"
-            item.homer.rajsingh.info/type: "Ping"
-            service.homer.rajsingh.info/name: "1. Applications"
-            service.homer.rajsingh.info/icon: "fas fa-rocket"
-          hosts:
-            - host: litellm.app.jyje.online
-              paths:
-                - path: /
-                  pathType: Prefix
-          tls:
-            - secretName: litellm.app.jyje.online
-              hosts:
-                - litellm.app.jyje.online
 
         image:
           repository: ghcr.io/berriai/litellm
@@ -276,8 +250,7 @@ spec:
             callbacks:
               - inkling_attribution.hook
           general_settings:
-            # Disable static UI_USERNAME/UI_PASSWORD and master-key UI sign-in;
-            # admins authenticate with personal accounts through authentik SSO.
+            # No UI sign-in with the master key. Administration goes through the API.
             disable_env_credential_login: true
             # Cross-replica coordination store for rate limits, budgets, and locks.
             coordination_redis:
@@ -315,16 +288,6 @@ spec:
               secretKeyRef:
                 name: litellm-creds
                 key: litellm.masterkey
-          - name: UI_USERNAME
-            valueFrom:
-              secretKeyRef:
-                name: litellm-creds
-                key: litellm.ui-username
-          - name: UI_PASSWORD
-            valueFrom:
-              secretKeyRef:
-                name: litellm-creds
-                key: litellm.ui-password
           - name: NIM_API_KEY
             valueFrom:
               secretKeyRef:
@@ -350,32 +313,14 @@ spec:
               secretKeyRef:
                 name: litellm-creds
                 key: openrouter.api.key
-          # Sign-in to the admin UI through authentik. Roles come from the
-          # authentik groups in the token, so nobody is named here. The master
-          # key API is not affected. See docs/operations/litellm-sso.md.
-          - name: PROXY_BASE_URL
-            value: "https://litellm.app.jyje.online"
-          - name: GENERIC_CLIENT_ID
-            value: "litellm"
-          - name: GENERIC_CLIENT_SECRET
-            valueFrom:
-              secretKeyRef:
-                name: litellm-oidc
-                key: client_secret
-          - name: GENERIC_AUTHORIZATION_ENDPOINT
-            value: "https://authentik.app.jyje.online/application/o/authorize/"
-          - name: GENERIC_TOKEN_ENDPOINT
-            value: "https://authentik.app.jyje.online/application/o/token/"
-          - name: GENERIC_USERINFO_ENDPOINT
-            value: "https://authentik.app.jyje.online/application/o/userinfo/"
-          - name: GENERIC_SCOPE
-            value: "openid profile email"
-          - name: GENERIC_ROLE_MAPPINGS_GROUP_CLAIM
-            value: "groups"
-          - name: GENERIC_ROLE_MAPPINGS_ROLES
-            value: "{'proxy_admin': ['AuthentikAdmin', 'ClusterAdmin']}"
-          - name: GENERIC_ROLE_MAPPINGS_DEFAULT_ROLE
-            value: "internal_user_viewer"
+          # No browser pages: the admin UI and the API docs are off (NO_DOCS also
+          # turns off Swagger).
+          - name: DISABLE_ADMIN_UI
+            value: "True"
+          - name: NO_DOCS
+            value: "True"
+          - name: NO_OPENAPI
+            value: "True"
           - name: DISABLE_METRICS
             value: "True"
           - name: TELEMETRY
@@ -439,6 +384,41 @@ spec:
             mountPath: /chatgpt-auth
 
         extraResources:
+          # Only these pods may reach the proxy. Add a caller here first, or its
+          # connection times out.
+          - apiVersion: networking.k8s.io/v1
+            kind: NetworkPolicy
+            metadata:
+              name: litellm
+            spec:
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: litellm
+                  app.kubernetes.io/instance: litellm
+              policyTypes:
+                - Ingress
+              ingress:
+                - from:
+                    - podSelector:
+                        matchLabels:
+                          app.kubernetes.io/name: open-webui
+                          app.kubernetes.io/component: open-webui
+                    - namespaceSelector:
+                        matchLabels:
+                          kubernetes.io/metadata.name: agent
+                      podSelector:
+                        matchLabels:
+                          app.kubernetes.io/name: agent
+                          app.kubernetes.io/component: aegra
+                    - namespaceSelector:
+                        matchLabels:
+                          kubernetes.io/metadata.name: hermes-agent-henry
+                      podSelector:
+                        matchLabels:
+                          app.kubernetes.io/name: hermes-agent
+                  ports:
+                    - port: 4000
+                      protocol: TCP
           # Login of the ChatGPT subscription (auth.json). LiteLLM rewrites the
           # file when it refreshes the token, so it cannot come from a Secret.
           - apiVersion: v1
@@ -513,19 +493,6 @@ spec:
               template:
                 metadata:
                   name: litellm-creds
-                type: Opaque
-
-          # OAuth client secret for authentik sign-in.
-          - apiVersion: bitnami.com/v1alpha1
-            kind: SealedSecret
-            metadata:
-              name: litellm-oidc
-            spec:
-              encryptedData:
-                client_secret: AgAkXIfI/cCOUVipKa/8WZ0ilQKnfx0SIgr9v5vLTdJ6CrWWWSuufCUG/hl1SyBjt4LPjeOuz8mysGQ+rrokoc/o0scCeI2asakHIXOae9GFh2Ga+vLIqH93jrxRKqbTButCR9nelLzaoqPqMCHkSD9zFM3Iuflc95evy7yHa3eK6xkSttvORhT5tSdLqRYEGmmnz9bUhHP6rSpmP5n678wGnv5p5zIdRUCp+b45wdmwqgTpOT5DCuun8JHqqRNTY7Lj+rw0wYc1e7vNc6KY5NxH0w6aD13hZ0d2yVZ2MvnoBkyApFEODvXe1r+O8yjrGVfuSe8JtNakHi/e+V8WBLlhveU7sGgQlNDxhjc1zf+AWFPZy8d24cRVp20d4UrIHoTbWLDq0CsDwHHMgcfUmN9u1+n9/wg6gHPLAATbvkf+1CZuK4pmytEplhT042cXhZUjAieRjTIArIq8b2FcqOtm4Otr+HOiKZkvk7kHHc+tyGPQANw5rr50EkzgAtDL2c9xa/p1anYlfSnsCFEHDrnD//Ya5EmO3p9OOtlfgrFv7bKLeYS/WEZs5Pe6fmnhl2wFaAVYVU5U2YcfM295psIMcE8m4fERewGwgKoCzDVm8Wh0IGkvdwWJ9QqwwEYKFlvWnSAf4ylTQDg+Ns/oggaZDmDtaKYB7Rc+/CJocCc5ESSu5sbCvTe7m/tXQKoySwap6L8HO4toBJiVgfWqdrIjdw0oHcgRJ5w/KbPbQj1xL5YsUS9Z6jOcZmSjy+3/jV2Zr+gzK6LP1ZnQhd/4m6Si
-              template:
-                metadata:
-                  name: litellm-oidc
                 type: Opaque
 
           # NVIDIA GenAI → OpenAI adapter for non-OpenAI-compatible image models (e.g. flux.2-klein-4b)
