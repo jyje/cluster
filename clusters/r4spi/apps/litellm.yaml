@@ -46,6 +46,11 @@ spec:
         ingress:
           enabled: false
 
+        # LiteLLM does not call the Kubernetes API, so its pods get no API token.
+        serviceAccount:
+          create: true
+          automount: false
+
         image:
           repository: ghcr.io/berriai/litellm
           tag: v1.116.0
