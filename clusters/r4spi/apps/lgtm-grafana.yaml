@@ -52,6 +52,10 @@ spec:
               key: client_secret
 
         grafana.ini:
+          # CVE-2026-142621. Off by default in this version, but 13.1 and later turn
+          # it on. Keep it off until the running image has the fix.
+          feature_toggles:
+            sqlExpressions: false
           database:
             type: postgres
             host: grafana-pg-rw.observability:5432
