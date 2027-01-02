@@ -1,0 +1,165 @@
+# Temporary: restores the latest authentik-pg backup onto the local disk of one node
+# to prove that it can be read and started. Nothing connects to it. The data lives in
+# an emptyDir and goes away with the pod. Remove this file after the check.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: authentik-pg-restore
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: base
+  source:
+    repoURL: https://github.com/jyje/cluster
+    targetRevision: main
+    path: helm/jyje/manifest-group-0.1.0
+    helm:
+      valuesObject:
+        manifests:
+          - apiVersion: batch/v1
+            kind: Job
+            metadata:
+              name: authentik-pg-restore
+              namespace: "{{ .Release.Namespace }}"
+            spec:
+              # One attempt only, so a failure does not download the backup again.
+              backoffLimit: 0
+              activeDeadlineSeconds: 7200
+              template:
+                spec:
+                  restartPolicy: Never
+                  automountServiceAccountToken: false
+                  nodeSelector:
+                    app.jyje.online/raspi.type: 5b
+                  securityContext:
+                    runAsNonRoot: true
+                    runAsUser: 26
+                    runAsGroup: 26
+                    fsGroup: 26
+                    seccompProfile:
+                      type: RuntimeDefault
+                  volumes:
+                    - name: restore
+                      emptyDir:
+                        sizeLimit: 8Gi
+                    - name: sse-key
+                      secret:
+                        secretName: authentik-pg-backup
+                        items:
+                          - key: sseCustomerKey
+                            path: sseCustomerKey
+                  initContainers:
+                    # Read only use of the backup: base backup, then the WAL it needs.
+                    - name: download
+                      image: ghcr.io/cloudnative-pg/plugin-barman-cloud-sidecar:v0.16.0
+                      command: ["/venv/bin/python3", "-c"]
+                      args:
+                        - |
+                          import os, subprocess
+
+                          BACKUP_ID = "20270101T030504"
+                          BEGIN_WAL = "0000001D000000B800000071"
+                          END_WAL = "0000001D000000B800000074"
+                          common = [
+                              "--cloud-provider", "aws-s3",
+                              "--sse-customer-key", "file:///sse/sseCustomerKey",
+                              "s3://r4spi-microk8s/postgres", "authentik-pg",
+                          ]
+                          subprocess.run(
+                              ["/venv/bin/barman-cloud-restore", "--read-timeout", "300"]
+                              + common + [BACKUP_ID, "/restore/pgdata"],
+                              check=True,
+                          )
+                          print("base backup restored", flush=True)
+
+                          os.makedirs("/restore/wal", exist_ok=True)
+                          number = lambda n: int(n[8:16], 16) * 256 + int(n[16:24], 16)
+                          for i in range(number(BEGIN_WAL), number(END_WAL) + 1):
+                              name = "%s%08X%08X" % (BEGIN_WAL[:8], i // 256, i % 256)
+                              subprocess.run(
+                                  ["/venv/bin/barman-cloud-wal-restore"]
+                                  + common + [name, "/restore/wal/" + name],
+                                  check=True,
+                              )
+                              print("fetched WAL", name, flush=True)
+                      env:
+                        - name: AWS_ACCESS_KEY_ID
+                          valueFrom:
+                            secretKeyRef: {name: authentik-pg-backup, key: accessKeyId}
+                        - name: AWS_SECRET_ACCESS_KEY
+                          valueFrom:
+                            secretKeyRef: {name: authentik-pg-backup, key: secretAccessKey}
+                        - name: AWS_DEFAULT_REGION
+                          valueFrom:
+                            secretKeyRef: {name: authentik-pg-backup, key: region}
+                        - name: AWS_ENDPOINT_URL_S3
+                          valueFrom:
+                            secretKeyRef: {name: authentik-pg-backup, key: endpoint}
+                        - name: AWS_REQUEST_CHECKSUM_CALCULATION
+                          value: when_required
+                        - name: AWS_RESPONSE_CHECKSUM_VALIDATION
+                          value: when_required
+                      volumeMounts:
+                        - {name: restore, mountPath: /restore}
+                        - {name: sse-key, mountPath: /sse, readOnly: true}
+                      resources:
+                        requests: {cpu: 50m, memory: 128Mi}
+                        limits: {memory: 1Gi}
+                      securityContext:
+                        allowPrivilegeEscalation: false
+                        capabilities: {drop: ["ALL"]}
+                  containers:
+                    # Starts the restored data, reads every table and prints row counts.
+                    - name: verify
+                      image: ghcr.io/cloudnative-pg/postgresql:18.3-system-trixie
+                      command: ["bash", "-c"]
+                      args:
+                        - |
+                          set -euo pipefail
+                          data=/restore/pgdata
+                          chmod 700 "$data"
+                          : > "$data/postgresql.auto.conf"
+                          touch "$data/recovery.signal"
+                          echo "local all all trust" > /tmp/pg_hba.conf
+                          : > /tmp/pg_ident.conf
+                          cat > /tmp/postgresql.conf <<'CONF'
+                          listen_addresses = ''
+                          unix_socket_directories = '/tmp'
+                          hba_file = '/tmp/pg_hba.conf'
+                          ident_file = '/tmp/pg_ident.conf'
+                          max_connections = 100
+                          max_worker_processes = 32
+                          max_wal_senders = 10
+                          max_locks_per_transaction = 64
+                          archive_mode = off
+                          restore_command = 'cp /restore/wal/%f %p'
+                          recovery_target = 'immediate'
+                          recovery_target_timeline = 'current'
+                          recovery_target_action = 'promote'
+                          CONF
+                          pg_ctl -D "$data" -o "-c config_file=/tmp/postgresql.conf" -w -t 3600 start
+                          query() { psql -h /tmp -U postgres -d authentik -v ON_ERROR_STOP=1 -At "$@"; }
+                          until [ "$(query -c 'select pg_is_in_recovery()')" = f ]; do sleep 5; done
+                          query -F ' ' -c "select schemaname || '.' || tablename,
+                              (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', schemaname, tablename), false, true, '')))[1]::text
+                            from pg_tables
+                            where schemaname not in ('pg_catalog', 'information_schema')
+                            order by 1"
+                          pg_dump -h /tmp -U postgres -d authentik -f /dev/null
+                          pg_ctl -D "$data" -w stop
+                          echo "RESTORE VERIFIED"
+                      volumeMounts:
+                        - {name: restore, mountPath: /restore}
+                      resources:
+                        requests: {cpu: 50m, memory: 128Mi}
+                        limits: {memory: 1Gi}
+                      securityContext:
+                        allowPrivilegeEscalation: false
+                        capabilities: {drop: ["ALL"]}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: authentik
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
