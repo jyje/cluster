@@ -185,63 +185,13 @@ spec:
                 mode: responses
                 max_input_tokens: 272000
 
-            # Image Models
-            -
-              model_name: "qwen/qwen-image-edit"
-              litellm_params:
-                model: "openai/qwen/qwen-image-edit"
-                api_base: "https://integrate.api.nvidia.com/v1"
-                api_key: "os.environ/NIM_API_IMAGE_KEY"
-                drop_params: true
-                extra_body:
-                  steps: 30
-                  cfg_scale: 4.0
-                  size: "1024x1024"
-              model_info:
-                type: "image_generation"
-            -
-              model_name: "qwen/qwen-image"
-              litellm_params:
-                model: "openai/qwen/qwen-image"
-                api_base: "https://integrate.api.nvidia.com/v1"
-                api_key: "os.environ/NIM_API_IMAGE_KEY"
-                drop_params: true
-                extra_body:
-                  steps: 30
-                  cfg_scale: 4.0
-                  size: "1024x1024"
-              model_info:
-                type: "image_generation"
-            -
-              model_name: "black-forest-labs/flux.2-klein-4b"
-              litellm_params:
-                model: "openai/black-forest-labs/flux.2-klein-4b"
-                api_base: "http://nvidia-genai-adapter.ollama-system:8080/v1"
-                api_key: "os.environ/NIM_API_IMAGE_KEY"
-                drop_params: true
-                extra_body:
-                  steps: 4
-                  cfg_scale: 1.0
-                  size: "1024x1024"
-              model_info:
-                type: "image_generation"
-
             # Embedding Models
+            # input_type is only the default. A request that sends its own value
+            # wins, and this model needs "query" for questions.
             -
-              model_name: "nvidia/llama-nemotron-embed-vl-1b-v2"
+              model_name: "nvidia/nemotron-3.5-embed-1b"
               litellm_params:
-                model: "openai/nvidia/llama-nemotron-embed-vl-1b-v2"
-                api_base: "https://integrate.api.nvidia.com/v1"
-                api_key: "os.environ/NIM_API_KEY"
-                extra_body:
-                  input_type: "passage"
-                  encoding_format: "float"
-              model_info:
-                type: "embedding"
-            -
-              model_name: "nvidia/llama-nemotron-embed-1b-v2"
-              litellm_params:
-                model: "openai/nvidia/llama-nemotron-embed-1b-v2"
+                model: "openai/nvidia/nemotron-3.5-embed-1b"
                 api_base: "https://integrate.api.nvidia.com/v1"
                 api_key: "os.environ/NIM_API_KEY"
                 extra_body:
@@ -298,11 +248,6 @@ spec:
               secretKeyRef:
                 name: litellm-creds
                 key: nim.api.key
-          - name: NIM_API_IMAGE_KEY
-            valueFrom:
-              secretKeyRef:
-                name: litellm-creds
-                key: nim.api.image-key
           - name: OPENAI_API_KEY
             valueFrom:
               secretKeyRef:
@@ -488,8 +433,7 @@ spec:
                 litellm.masterkey: AgDQcycXPAY8D0lacM7QVuyE9G1dX/q19bz3pcaKNYjd29TcDDryfwkpYZCkFb1lpzC2zSrslJ8oNK87YA0YKObyNIvFzDEbKdVvPxcq9a1Yq/M2xuPVOsOqGUbbGdUbA9LaFbFv0oiwsf2Qd47X6SLiVengZB6qGCEBtKBkkue0V4cEQvne7m7JGlIag46TsXKs1ts8IAYSpnAvUiYEIUw/RB7vnJEOiIXEmFzPBZvnGpsK97tg97yMdjiZwS7heb50rnXgTxpNwI3unlrvx7ZzCyKRStARE8K1179cZe6Ryrs5vBHqjbwtJ3itj647i5J8g5tOrN6VWSCw/fRf117TapdrdqFvTTGoggp/ypaRHV2G5uUdZM+4WyTWxHp9okeAgTDbb4NA2XvZ9F0u87BpHqeKf4DxH/BYYI5rZh2DY44C7UUeQt5x/zxCjmiMmgYyYlY78mjuZhTOYDCqKcgqJonIHPEo+0mC4uArb5+KpZ7Vv5hmr3Ggou+jr2stwfUSmVCw9R1J8wb+oQ7otnXyzV5Jq/hp08GgLO6HMHavfcolAxgo/o4Dgl77KDgz/xRWZrVf7cD47hWcOnHJa66bTh9FMTQeGq2zoQyRDCmQeaWc8k9qsOIZwU5N8DlQ5r+vYrhTqau/NU5DZdik0k6wzLpDouA2ArkNaPP20ngZECQrk2pxVD8GieHWHXRxHtyJKx/104QB7RKynILFrZD9oN66sInecqYIuZQF6JyMSzxr2Si53pDCtzBmc5pQmnDrmNI=
                 litellm.ui-password: AgCsTs9jLJeVCD8HkeXxGCnwnvd1S/mvOF3rSSeEO0I4FVFf1Ger1KcafKMtdQ+WtjQgaOAyZ6MhGvDyuaQpcvulw/4hBi+yiA6tRL0FOaYKze+fukauPyLE2tplkHAj4+tVuyN/Bp3+I41atNO4PKzRi4sSAyIc/ZSLPuaEJTFSyXAXMWbDQkU45UKvuqNpEKYgLzyKfoYHuC85y3At4ln4lmKdRnoHb72xpirLZXAcToyDv8ABc4ulXnOhNH03/x+o9GJ578Egciicw06WvklqYU06rn3jzekiMLXM8XLhcJQolVS0Zycr5oq6fvwjvRpq8syLyBcLtcm8fMBZEajvQ9G899ZmxgbOeNaGpy8gnfiR9ZS8YT60L2/NtjExOoDCiuGZAADsR8MOkIMlLb1pho+kavy4FMVCKXSALp8slDZkd4vEyk3LAYJZXR5ti+hlhICQd5OA5Vv3sNBDNwMnU8WvbgRCYHXYj4aQxfIifF1bvG3aqx32Yl4l2+Ek9SiQCWEEYS46LvmRmIm4Jazm/Mj5WU9uhSw/yNfinUFRSkmFrvasqqewiiFziMTd09vXihuH6Spiu28ouakdZ2Gdw8HwBbsD4nLJeTdkibSwHxMDBt16XwR5LKiBlwtzmCCLR/MaXV6ampD0vpyDElx9qPEjiFvqGQPKnE22KwSRyKA0ADojhozssvazi3EBg0HjjR95RvWY1qR6o354/8aN0SFTda/OrT3hZ/x8xWOPqkDMZp7riGRlP+VwCvVPmYE=
                 litellm.ui-username: AgCHfOyf2Ylsa6DVgodjWRspLHvjDxmM/QPp8zdbA+252Qmg5JyZmQDdXtizs7SNyI7P1oBizK7UVIWjYK81QNSUCIsE5Ws48QBHZWCbUmf5oseukEMz1IPaltq0RXVCxF2+2YQ+bJp9aBaHlgMrI29d7yfPkSyzj4WqvUOiAwemcECn+tDXNI3quCNQ5/Cf2qtH2rYgOfyKvZJ3x2LdNzAI0DwUPiFPWW1pXPFTRhXtoLFFngftJq4W9Kdufwcy9jW3P490zuuDtlTc88psVO/m+GIRCyD4orig1IT/4kRoc7cAjcWDxuXJb6naxTqjGzNT4mkcr/3go/5terzj3Ho/7I5j5SYEDRkTQEQKMjNyZAuNQgkAvpJwfwyk9ftVdM1i62K0KfCFM8RgmzRcBPeKQzX9Ll+yRASxe7v1EcnpusGdOoabJYSdQBBGkYGTZpL06dZ0EGr7cQwppM1aHyfURjBRxO0rwzDUX6j2W73VLAqJpIMwXew7EjG3E9+YYR/WUit/HEk84g4iEGiITrXWGK5Wl6NskF0BJbI4FIpSbZG5bWvc1fEYRuJJEScqpAiZnEWxNvGJ4swYWM2esBWJAUxxw4pJxXrepbTvHAGEmEOuuGP2jVd311wV0K+x12bCzdaYnpIcrObro+aUrjpTYe2HmE5h2jHMwv1CGRwddhVeP8bAUqGdiHOe/4V2eOM8+5H0Vw==
-                nim.api.image-key: AgAnKI9OzY2TObkZh80npM8V2Bef+ac2MY6uaJ7rLq7ZdPRQKiaKzI/slbAuheycfffuLiedbFYLQA1/vjpJ/vhS/4NWE5La+mSrFAmt8OVSmVsKdDw2+2cl4fMl6L1nQ/SyJ/W+24FLYVOl2MyIboSw/T9wlOputUI/Iyj71MSNBSI/Z1DNwavM8TFVSQDtTOPMVKykFQEIjqWlJ6EZNpgJ0uLu5WRw5Y4t9NNye9WBHYxFPlkF/8GUTsaJ5wKzdlkx58UtkvDAoOrVl8BqH4cDBfHoIMIoU4NXGf3adM48HeJwqO2tXTm2SrdI+V1kmSxnv6XUsNnuwlFS6WsN72Ei/wTMvFhlCh9G1kZhJ+30orucHKiVc3d4P38bIMzBXIEn2fJAyXk6ZIRJXlxIvHRIshyUFSUrw33d24i3ltjGuc0tr0O2X8vrsHTtxUOrVVECbeFtxERRTh2/IkAeDTevY+2hABGKtc3o0EcoCdtcCgdrK25k6Vuf+2Lwl99GZ3QAoEPYLcySRsjg4me3TDgCK/zEVKxRXKNLwkr47F6naTEXPeDzY6UDUFfQuO1/1eDEj9sop7baivtE3Kj91/Y1d97Y+pMmNzk0FGJsXgVcbzakoX342Li6npE/ESEiODg1NjxXccjNwELlMvVimkmpGEKfQXszI/JKSnCGjybNPUO/AgtKx9GAxZltMx8KtV2B9zYHloL94XjrMEY1Vzqlw2Ie6pFCNw5HRz6GvwKiKFgHsg+iSlny5IpxC/NrSsSU5slTLr7klLwJ5lLk0YJJ4E8xGlNN
-                nim.api.key: AgAkL71uJXmsPp7aN+PofZ+0VcgMgmCEKVtUcmYrB5voylo9f98kT63RbgX7139cQVLYNNybaM9+0Mzt9wAc/+5WZmyoTq+x3Z5DPmZRXWIQmkcfOCXRRj+trFyhk5Q7VG8s3P9CAv5N2gALNuNwFUFwaEQfHZoFcHGQsK56c2J+zqW08RboLQcQBJAEBseRAQMjtHh6hx3hD167fPmTe/qHAWuxq6v7quOBJE31Bz6XcCDytqhKKdlLPzEd8qOylllSOYYu31da+3Now0io7aLVdtr+Q1SwnXWwykZuLmHtESy8A6G7WieoeZknqppZ9D+vhSvTXU5hh6Fw+NG1x3IpzrRrnWIblui+WpJMqxS3gWNM5FAIT/jo3lHJcg2mHDXkRqt+BjsTABgjRRK0iIhz5sr2PDeRydsyyvTJUNDVjGtCpObrfisx6n5OoQ7mPpS+ZKTTKUxr+9zM6RKjXObkleqq0oFcdaCjaIS309ia+B58Lmf15+2lkO6ONe13NoXZGcUnwC+cCCWMR6SzQPz+2SWPK0Ypsl0SOTQsixYPCfO/BgPcDqLhHdkCKXkB9qTf0AtbPLXrTLGKyLJ+Fo8G13vAXJbSGSfn5Ce+ay7r1wL78taguiYfismDXgW04Vas90oL6oOI3AhTGPmDLlgTbC8Y4JBZpxlv8tGGRqIibcNAa13sWeP1JvfNS68QnaygsSAIWkPRBv9Tl/Ltfu71BTpWfrntWfDzpRk8qWFjvnJPdieCtF5aupg28JzvUFNBEbZRisYnPfv7psu2qirdMrNCvTch
+                nim.api.key: AgCayEpqOpkfnbQj+/swxocrlpmXtDrCf+BWWJey9UaomwsmUJJZxID91btoR7YFuQyPTC4Q212osNJ2SydRD2lfgb94xJG3qcmJs8/13nfUkQ7uU7iw5ITDNyOOufZXDUAfqx2JBwfHnGM/mvIvrnQDwz8WeVEAQqvBxHZtPDVrTBDu3Keha2f8RDzbFI0njT9l0VQVSmMRRd/Ue1mxn0BxuERaVG0OHntkFRm/VTD0VUZuAU6FNeMT7qSZj2p3tHX+b4A5znVLGOdRS3XTLX1onKm/spDH3QkmHcnk4v6h6OVZ2epBs6O5W1ECaK0HLah3GVPE4oBcVuGWv/pNIo53SYbuHEjQqQKNXj3greC0XZu24CPU1NXFKVglFVdExRkJT2PBYBFt1s9OEKp8/vobmZl9gf/8GFxXLElVqnZ48qxPAW/TxGU/VJwcf6as6yClgHoFWXJM1Sz4rRzDCaGApLk2pDgwM4Mc+LsK7r/FuAkD+HNy8y12BkbjZDKyVX7Q9e44Yl4waysDDVXj5swYScOu+B0OZVdCL8b04fIAhN1cK2eIiVBsVB+xmekjU6RKRgEphchXPkotplAaZtiIsOj7dDEQYZD60mi8ITTi0Dig/vN2erRRpalki6k6GlMaG1esl44qxyGJ7ZTAV8dtm3GvrB+QKbtTq1kd8Fw1F08i7F2R2sqviHPeLss0FbwK/EgVSGLqoWOKwmaDBRuWFYZdWRlnRHHmcYliRjFxWA5BmOOiRlDCls4uIXgPV5SLG03SFlifGM15TAP09EWtH95taDd1
                 openai.api.key: AgAdCLO9qjRK31Y0Vklqi6hM7FrQw7g+Yyo9nPD9muzoQWkwFfPuGHlk76a5pKdsqT9vj33/YL888GIslmZHNdBNpoYwkpQAmk2DGlzwzNSQEFpNIoHFgeg4Ij7S2pzaQwyMJcuAcnJknyNuBEFPfmyQNUOyJsw/zRQTD4FbswAxjT8b6QtMe4/9bhgW9hg0oR3aUz5csq5GT5pypkSKUhB5pQewrFedFS7/cCGubSz5MZpbi0m3R5xhkX1fbFqlq61lYbXmyDMwJp3F178FVr4drB5D9wRNkPsx4+9AjJ71wi8+4zUuRdRZ90gUYUKKuxarz7MEnJssf3w9i04ZmdrDFq1EQXxCJvbTdBkCgJ5xjM2yv/nIija5xvtPGBpSLfB3xrhU8S67mxIBQz8Fl8x9ds0gy5gAzO/WovMY5TfGCrFlSzxMtzCyrSIEE9evGgcqFu9NG+M2OlrdmSOEXd2Y7qr/Bsg5y7l/Au3HBeZZYj1X0FgqIbM36ilyTPX2nFy4SHCh+CYILRY/XIWdr9IUHzG96K4gKD0sxQrqVV0qqbHLeG/bf/8tGyCxrw8hi0zcCXY0XlUn/MqKtvakufLq4wiP1Bs3pBlSsNXVfYQ8hJS6WYdgmJs4oQ764WD/zvAdsir8RjRUhvF6IkVcmA+3Pos6SCJ8wU7KUCzQ0LU5EFTzZuCnTXCdBcCj01a6LyXk6M/8YRj8ZBDVgPUSIAgr58/8hU90WqKy36pipT521bhmdmNxXF2/JrAYDejvqWnmJGUvWI9MpLph4aV74BWtoDQnsRqCkw7CXVbKAosg1zWCGQPYlz0hewPp0CDxYzJHh/RI1il8tpGCuu6sJfMpj+vW232eVaCb17dSsBGDONB2sHDQG+Eo+ZWaOIF3lvLbLK4GZgd2F5e1Ixj9S5zXl6xvFw==
                 password: AgCTCPgPrr4/jZvVWW1n1vviI/WVtHFxwiyHZka/iVoTFfT946kMT7h1mNWnbW4IkMZC562x2Ebv4L6fCW47Oay0Txjsox5ltJofGJnT2G/x+GAZtSPJPdxam3bPpjDLTXtRT35LWW1bExlLIKqy2Wp20PW1H0CPwbhHehBueYF3BU9TebsKziyLTxKI+Mb/HO2wm1DCLg+sEHthgeLU5/MAZ/chCvhLuJhry93nO4W3u1McJ/YMCZNN6jjRLPd7Nrkp47ThgObKQHlyUtEMg/oasOrC1Q8vjS7TNL+0gvbsWlu+F0vN9ZojvTvdA0QRZlBbSw+DxsrWU5v4AmAbKScO/1Po5Up3FOibW0d6FtzgwcUMn9vQzcLwyerAkiorQSZXda1VLCIdLg2YmZeIGS4lYuVcvMyt6n0ho33V0KfLQzJ0lAAVYAj1htGE2eTcr/YknNEQg2Lyl+Jdw1GdlA7Ujpdxf/iiiRW0DNoBi4Peak639f6AJq4e2aIz5qz2R0JzUAiru6bGqO+dJCKOud3b7PKUWaaerD9SM+klkOazsltrncsyh/KrEgkJE+GBrIOeWFftJ3w6UETG9Gqop5ubQKEAV/zvF+9qJWo20vyIXTQWYkT8Su7we6NBRmGzEj6ii2/dnWur+LyGPds9F7K3ABMsTjoJVSVb+IziGIa/w8q9m7lQrEijK6kKuWaRP4kX2QLZ64KDcgbCCyLjnzMoISv8L66gz7bOy8xSu69jpqESLraiVWwftzsQe3+MdB4=
                 postgres-password: AgBEYOemsFsQWgfdzFjQROQUfbiIltqXbPKurw8kYxYFUJFEOuUpQkmCeYv1EvR2NLEfl3kAhiaHCtmr/eKU2wgsbD3EOz84J/Eoi3F62iVGvaaXYWdEFlqGDPQ4Nd/uk8QjLvVGUkpWIAUiKUQIMaqQOwV26ZYOEL84tCJCc5JX9Dx4yMnjVcUzG6rOfmp+P0FDuemG996qpBttY4DQy6ss3287+huF5Dt//R9ELnCat/Za1FfImKGP1M13IlnakBuIOAsoHrcUcnYl5+fVruatYQTN4zCbJmYfNa2ngEeB/G118Fzg10bJOX43xghmHj9Ed2YYYPadCycPpjPlmUwSy81pXuAITDMyspWS80vEN+odSxrXP9uLyfAHdOhCePBlP2xOy5Qz8/tLM6ft7iYtGa8DxO/q6y2LUatTuVrWmczLlMFd2ljW5I7wR6koaz41DenoTh+BNIQTnersIIIK77WsR3uggc0uAU1V0UN2m4caQLGFoE8rB2pUfFrIKn6SSdYYQd+aN67RDObJE3SpBI160OSQiOol43lx7vpLpm5hsyrPwgrBM1AT10HCQX4pUzo7Dof+fXeDKUyzO6gdYfOxTawtqnNmO4uQtshOiFvRkDf00lJrY/QOdSVB9u+Qcu4tZBJVzph2icJJdnOh8/wK1sv6dNT6pK7eK6iiVZ+D7fsVY/qLq+7JRXs+RFqWoYda90mJ0QT+0APSFkvbQ7dfg9fbmSlMclIvwLxI8JzuSV1PDR+qo0gcl6PCoy8=
@@ -499,169 +443,6 @@ spec:
                 metadata:
                   name: litellm-creds
                 type: Opaque
-
-          # NVIDIA GenAI → OpenAI adapter for non-OpenAI-compatible image models (e.g. flux.2-klein-4b)
-          - apiVersion: v1
-            kind: ConfigMap
-            metadata:
-              name: nvidia-genai-adapter
-              namespace: ollama-system
-            data:
-              adapter.py: |
-                import time, json, traceback
-                import requests
-                from fastapi import FastAPI, Request
-                from fastapi.responses import JSONResponse
-
-                app = FastAPI()
-                GENAI_BASE = "https://ai.api.nvidia.com/v1/genai"
-
-                def parse_size(size):
-                    try:
-                        w, h = str(size).split("x"); return int(w), int(h)
-                    except Exception: return 1024, 1024
-
-                async def read_body(request: Request) -> dict:
-                    ct = request.headers.get("content-type", "")
-                    raw = await request.body()
-                    print(f"[REQ] ct={ct!r} len={len(raw)} body={raw[:500]!r}", flush=True)
-                    if raw:
-                        try: return json.loads(raw)
-                        except Exception: pass
-                    try:
-                        form = await request.form()
-                        return dict(form)
-                    except Exception: pass
-                    return dict(request.query_params)
-
-                def call_nim(model, nim_payload, auth):
-                    url = f"{GENAI_BASE}/{model}"
-                    print(f"[NIM] POST {url} {json.dumps(nim_payload)[:300]}", flush=True)
-                    resp = requests.post(url,
-                        headers={"Authorization": auth,
-                                 "Content-Type": "application/json",
-                                 "Accept": "application/json"},
-                        json=nim_payload, timeout=120)
-                    print(f"[NIM] {resp.status_code} {resp.text[:300]}", flush=True)
-                    return resp
-
-                @app.post("/v1/images/generations")
-                async def image_generation(request: Request):
-                    try:
-                        body = await read_body(request)
-                        auth = request.headers.get("Authorization", "")
-                        model = body.get("model", "black-forest-labs/flux.2-klein-4b")
-                        prompt = body.get("prompt", "")
-                        size = body.get("size", "1024x1024")
-                        steps = int(body.get("steps", 4))
-                        cfg_scale = float(body.get("cfg_scale", 1.0))
-                        seed = int(body.get("seed", 0))
-                        w, h = parse_size(size)
-                        nim_payload = {"prompt": prompt[:800], "width": w, "height": h,
-                                       "steps": steps, "cfg_scale": cfg_scale, "seed": seed}
-                        if body.get("negative_prompt"):
-                            nim_payload["negative_prompt"] = str(body["negative_prompt"])[:500]
-                        resp = call_nim(model, nim_payload, auth)
-                        if not resp.ok:
-                            return JSONResponse(status_code=resp.status_code,
-                                content={"error": {"message": resp.text[:500], "type": "upstream_error"}})
-                        artifacts = resp.json().get("artifacts", [])
-                        return {"created": int(time.time()),
-                                "data": [{"b64_json": a["base64"]} for a in artifacts]}
-                    except Exception as e:
-                        print(f"[ERR] {traceback.format_exc()}", flush=True)
-                        return JSONResponse(status_code=500,
-                            content={"error": {"message": str(e), "type": "adapter_error"}})
-
-                @app.post("/v1/images/edits")
-                async def image_edit(request: Request):
-                    try:
-                        body = await read_body(request)
-                        auth = request.headers.get("Authorization", "")
-                        model = body.get("model", "black-forest-labs/flux.2-klein-4b")
-                        prompt = body.get("prompt", "")
-                        image = body.get("image")
-                        size = body.get("size", "1024x1024")
-                        steps = int(body.get("steps", 4))
-                        cfg_scale = float(body.get("cfg_scale", 1.0))
-                        seed = int(body.get("seed", 0))
-                        w, h = parse_size(size)
-                        nim_payload = {"prompt": prompt[:800], "width": w, "height": h,
-                                       "steps": steps, "cfg_scale": cfg_scale, "seed": seed}
-                        if image:
-                            nim_payload["image"] = image if isinstance(image, list) else [image]
-                        if body.get("negative_prompt"):
-                            nim_payload["negative_prompt"] = str(body["negative_prompt"])[:500]
-                        resp = call_nim(model, nim_payload, auth)
-                        if not resp.ok:
-                            return JSONResponse(status_code=resp.status_code,
-                                content={"error": {"message": resp.text[:500], "type": "upstream_error"}})
-                        artifacts = resp.json().get("artifacts", [])
-                        return {"created": int(time.time()),
-                                "data": [{"b64_json": a["base64"]} for a in artifacts]}
-                    except Exception as e:
-                        print(f"[ERR] {traceback.format_exc()}", flush=True)
-                        return JSONResponse(status_code=500,
-                            content={"error": {"message": str(e), "type": "adapter_error"}})
-
-                @app.get("/health")
-                async def health():
-                    return {"status": "ok"}
-
-          - apiVersion: apps/v1
-            kind: Deployment
-            metadata:
-              name: nvidia-genai-adapter
-              namespace: ollama-system
-            spec:
-              replicas: 1
-              selector:
-                matchLabels:
-                  app: nvidia-genai-adapter
-              template:
-                metadata:
-                  labels:
-                    app: nvidia-genai-adapter
-                spec:
-                  volumes:
-                    - name: script
-                      configMap:
-                        name: nvidia-genai-adapter
-                  containers:
-                    - name: adapter
-                      image: python:3.11-slim
-                      command: ["/bin/sh", "-c"]
-                      args:
-                        - pip install fastapi uvicorn requests -q && uvicorn adapter:app --host 0.0.0.0 --port 8080
-                      workingDir: /app
-                      volumeMounts:
-                        - name: script
-                          mountPath: /app
-                      ports:
-                        - containerPort: 8080
-                      resources:
-                        requests:
-                          memory: 64Mi
-                        limits:
-                          memory: 256Mi
-                      readinessProbe:
-                        httpGet:
-                          path: /health
-                          port: 8080
-                        initialDelaySeconds: 15
-                        periodSeconds: 10
-
-          - apiVersion: v1
-            kind: Service
-            metadata:
-              name: nvidia-genai-adapter
-              namespace: ollama-system
-            spec:
-              selector:
-                app: nvidia-genai-adapter
-              ports:
-                - port: 8080
-                  targetPort: 8080
 
           # CloudNativePG PostgreSQL cluster for Litellm
           - apiVersion: postgresql.cnpg.io/v1
