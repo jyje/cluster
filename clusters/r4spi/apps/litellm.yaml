@@ -40,7 +40,8 @@ spec:
           failureThreshold: 3
 
         ingress:
-          enabled: true
+          # Cluster-internal only. Callers inside the cluster use the Service.
+          enabled: false
           className: higress
           annotations:
             cert-manager.io/cluster-issuer: higress-letsencrypt-prod
